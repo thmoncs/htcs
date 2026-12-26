@@ -13,13 +13,13 @@ const msgKind=t=>/ (entrou em|saiu de) “/.test(t)?'ok':/^(erro|problema|não|s
 export const msg=t=>{const m=$('#msg');clearTimeout(msgTimer);m.className=t?msgKind(String(t)):'';m.textContent=t;
   if(t)msgTimer=setTimeout(()=>{m.classList.add('out');msgTimer=setTimeout(()=>{m.textContent='';m.className=''},calm.matches?0:160)},9000)};
 
-// devolve false se o iPhone exigiu um novo toque
+// devolve true se salvou, false se não deu (o iPhone exige um novo toque) e null se a pessoa fechou sem salvar
 // salvar arquivo: no iPhone/iPad abre o menu de compartilhar (Salvar em Arquivos, AirDrop…),
 // porque o download comum trava quando o app está aberto pela tela de início
 export function saveFile(name,blob){
   const touch=navigator.maxTouchPoints>0;
   try{const f=new File([blob],name,{type:blob.type});
-    if(touch&&navigator.canShare?.({files:[f]}))return navigator.share({files:[f],title:name}).then(()=>true,e=>e?.name!=='NotAllowedError')}catch(e){}
+    if(touch&&navigator.canShare?.({files:[f]}))return navigator.share({files:[f],title:name}).then(()=>true,e=>e?.name==='AbortError'?null:false)}catch(e){}
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;
   document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),10000);return Promise.resolve(true);
 }

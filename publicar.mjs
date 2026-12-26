@@ -4,7 +4,7 @@
 // O manifesto e os ícones são copiados sozinhos. Se faltar algum, ou se um caminho estiver errado, para antes de mexer no site.
 // Tudo é montado e conferido em .publicando e só depois trocado de lugar; se a troca falhar no meio, o site volta a ser como estava.
 // As duas versões anteriores ficam no site (versoes.json, da mais nova para a mais velha), para as abas que ainda estão abertas nelas.
-import fs from 'fs';import path from 'path';import {createHash} from 'crypto';
+import fs from 'fs';import path from 'path';import vm from 'vm';import {createHash} from 'crypto';
 const [src='fonte',out='.']=process.argv.slice(2),sha=b=>createHash('sha256').update(b).digest('hex'),die=t=>{console.error('ERRO: '+t+'. Nada foi publicado.');process.exit(1)};
 const at=f=>path.join(src,f),read=f=>{if(!fs.existsSync(at(f)))die('falta '+f+' em '+src);return fs.readFileSync(at(f))};
 const walk=d=>fs.readdirSync(d,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(path.join(d,e.name)):[path.join(d,e.name)]);
@@ -12,6 +12,7 @@ if(path.resolve(src)===path.resolve(out))die('a pasta de origem e a do site são
 const html0=read('index.html')+'',sw0=read('sw.js')+'';
 for(const m of ["'__VERSAO__'","{/*__ARQUIVOS__*/}","[/*__EXTRAS__*/]"])if(sw0.split(m).length!==2)die('o sw.js de '+src+' precisa ter o marcador '+m+' uma única vez (não use o sw.js já publicado)');
 const files=['style.css',...walk(at('js')).map(f=>path.relative(src,f).split(path.sep).join('/'))].sort(),body=new Map(files.map(f=>[f,read(f)]));
+for(const f of files)if(/[#?%\\]/.test(f))die('o nome '+f+' não funciona em endereço de site');
 // tudo que o index.html e o manifesto citam fora de js/ e style.css
 const links=[...html0.matchAll(/<(?:link|script)[^>]+(?:href|src)="(?!https?:)([^"]+)"/g)].map(m=>m[1]),own=links.filter(l=>/^(js\/|style\.css)/.test(l)),pub=new Set(links.filter(l=>!own.includes(l)));
 for(const l of own)if(!body.has(l))die('index.html cita '+l+', que não existe');
@@ -25,8 +26,9 @@ for(const {src:s,type:t,sizes:z} of mj.icons){const f=s.split('?')[0],b=body.get
  const real=b.readUInt32BE(16)+'x'+b.readUInt32BE(20),decl=(z||'any').toLowerCase().trim().split(/\s+/);if(!decl.includes('any')&&!decl.includes(real))die('o ícone '+f+' tem '+real+', mas o manifesto diz '+z)}
 const ver='v-'+sha(html0+sw0+[...body].map(([f,b])=>f+sha(b)).join()).slice(0,10),list={};
 const html=html0.replace(/(href|src)="(js\/|style\.css)/g,`$1="${ver}/$2`);
-const sw=sw0.replace("'__VERSAO__'",JSON.stringify(ver)).replace("{/*__ARQUIVOS__*/}",()=>{for(const f of files)list[ver+'/'+f]=sha(body.get(f));list['index.html']=sha(html);return JSON.stringify(list,null,1)}).replace("[/*__EXTRAS__*/]",JSON.stringify([...pub]));
+const sw=sw0.replace("'__VERSAO__'",JSON.stringify(ver)).replace("{/*__ARQUIVOS__*/}",()=>{for(const f of files)list[ver+'/'+f]=sha(body.get(f));list['index.html']=sha(html);return JSON.stringify(list,null,1)}).replace("[/*__EXTRAS__*/]",()=>JSON.stringify([...pub]));
 if(/__(VERSAO|ARQUIVOS|EXTRAS)__/.test(sw))die('o sw.js mudou e não foi preenchido');
+try{new vm.Script(sw)}catch(e){die('o sw.js gerado tem erro de sintaxe ('+e.message+')')}
 // versões que ficam: a nova, a que está no ar e as da lista, até três
 const V=/^v-[0-9a-f]{10}$/,to=f=>path.join(out,f),dir=d=>fs.existsSync(to(d))&&fs.statSync(to(d)).isDirectory(),tenta=(f,d)=>{try{return f()}catch(e){return d}};
 const noAr=tenta(()=>fs.readFileSync(to('sw.js'),'utf8').match(/VERSAO\s*=\s*"([^"]*)"/)[1]),ant=tenta(()=>JSON.parse(fs.readFileSync(to('versoes.json'),'utf8')));
@@ -55,7 +57,7 @@ try{
  for(const f of troca){const feita=fs.mkdirSync(path.dirname(to(f)),{recursive:true});if(feita)desfaz.push(()=>apaga(feita));
   const havia=arq(f);fs.renameSync(nv(f),to(f));desfaz.push(()=>havia?fs.renameSync(old(f),to(f)):apaga(to(f)))}
 }catch(e){
- const ruins=desfaz.reverse().map(f=>tenta(()=>{f()},1)).filter(Boolean).length;
+ let ruins=0;for(const f of desfaz.reverse())if(ruins||tenta(()=>{f()},1))ruins++; // um passo não voltou: para ali, para o index.html não ficar apontando para uma pasta apagada
  console.error('ERRO: a publicação falhou no meio ('+e.message+'). '+(ruins?'ATENÇÃO: não deu para desfazer '+ruins+' passo(s); recupere o site pelo git.':'O site voltou a ser como estava.'));process.exit(1)}
 // 4. apaga as versões que saíram da lista (se não der, o site já está certo: só avisa)
 for(const d of fs.readdirSync(out))if(V.test(d)&&!keep.includes(d))try{apaga(to(d))}catch(e){console.error('aviso: não deu para apagar '+d)}

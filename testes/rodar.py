@@ -2,7 +2,7 @@
 # Precisa de: pip install playwright pillow && playwright install chromium; e do node, para o publicar
 import subprocess,sys,os,time
 D=os.path.dirname(os.path.abspath(__file__));bad=0
-for t in('publicar','versoes','copias','contas','entrar','perdas','tres','painel','cai'):
+for t in('publicar','versoes','copias','contas','entrar','perdas','auditoria','tres','painel','cai'):
     t0=time.time();r=subprocess.run([sys.executable,t+'.py'],cwd=D,capture_output=True,text=True,timeout=600);o=r.stdout
     f=[l for l in o.splitlines() if l.startswith('FALHA')];ok=not f and not r.returncode;bad+=not ok
     print(f"{'OK   ' if ok else 'FALHA'} {t}: {o.count('OK   ')} conferências, {time.time()-t0:.0f} s");[print('     ',l[:300]) for l in f]

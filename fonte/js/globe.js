@@ -1,6 +1,6 @@
 // Globo do Início (WebGL): desenho, gestos, miniaturas
 import {COUNTRIES_RLE, LAND} from './data/globe-map.js';
-import {sess} from './auth.js';
+import {rest as sb, sess} from './auth.js';
 import {sbOn} from './config.js';
 import {dbGet} from './database.js';
 import {state} from './state.js';
@@ -406,7 +406,7 @@ export const mosaico=(()=>{
       // só entram na lista as que já subiram
       const ix=thIx().map(x=>x&&x[2]?[x[0],x[1]]:0);
       rev=clRev+1;await putKV('mz',[['ix',{lin,rev,n:ix.filter(Boolean).length,z:await zip(JSON.stringify(ix))}]]);clRev=rev;clLin=lin;clErr=0;thDirty.add(g[0]||0);
-      if(clOld&&!upPg.size){const o=clOld;clOld='';rest('kv?store=eq.mz&k=like.'+o+'-*',{method:'DELETE'}).catch(()=>{})}
+      if(clOld&&!upPg.size){const o=clOld;clOld='';if(o!==lin&&/^[a-z0-9]{3,}$/.test(o))sb('kv?store=eq.mz&k=like.'+o+'-*',{method:'DELETE'}).catch(e=>console.warn('miniaturas antigas',e))} // só as páginas da família antiga (família-número): 'ix', 'pack' e 'packi' não têm hífen
     }catch(e){clErr++;console.warn('miniaturas',e)}finally{clBusy=false}
   }
   const tcv=document.createElement('canvas');tcv.width=tcv.height=32;const tcx=tcv.getContext('2d',{willReadFrequently:true});

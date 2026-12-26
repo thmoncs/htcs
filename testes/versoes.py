@@ -9,6 +9,7 @@ def ok(n,c,x=''):print(('OK   ' if c else 'FALHA'),n,x if not c else '',flush=Tr
 REDE={'fora':False} # fora=True: o servidor derruba toda conexão, como sem internet
 class S(h.H):
     def do_GET(s):
+        if REDE.get('quebra') and REDE['quebra'] in s.path:return s.send_error(503)
         if REDE['fora']:s.close_connection=True;return
         super().do_GET()
     def end_headers(s):s.send_header('Cache-Control','no-store');super().end_headers() # o cache comum do navegador não pode esconder um 404
@@ -36,7 +37,7 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
     v1=publica(1);u=h.srv(str(site));raiz=u.replace('index.html','')
     br=pw.chromium.launch(args=h.ARGS);ctx=br.new_context(locale='pt-BR',service_workers='allow')
     ctx.route(lambda x:not x.startswith(raiz),lambda r:r.abort())
-    caches=lambda p:p.evaluate('()=>caches.keys()')
+    caches=lambda p:[k for k in p.evaluate('()=>caches.keys()') if k!='htcs-ativa']
     def abre():
         p=ctx.new_page();p.goto(u);p.wait_for_selector('#lock');return p
     A=abre();ok('v1: Service Worker ativo e no controle',A.evaluate(PRONTO))
@@ -57,4 +58,17 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
     REDE['fora']=True
     ok('sem internet de verdade no teste',B.evaluate("u=>fetch(u).then(()=>false,()=>true)",raiz+'nao-existe'))
     B.reload();B.wait_for_selector('#lock');r=B.evaluate(USADAS);ok('sem internet: recarrega na v4',r==[vs[-1]],r)
+    # várias publicações sem atualizar: a versão que está em uso não perde o cache
+    ESPERA="async()=>{const r=await navigator.serviceWorker.getRegistration();try{await r.update()}catch(e){}for(let i=0;i<200&&(r.installing||!r.waiting);i++)await new Promise(k=>setTimeout(k,50));return !!r.waiting}"
+    REDE['fora']=False;ctx.close();ctx=br.new_context(locale='pt-BR',service_workers='allow');ctx.route(lambda x:not x.startswith(raiz),lambda r:r.abort())
+    a1=publica(10);A=abre();A.evaluate(PRONTO)
+    for n in (11,12):publica(n);A.evaluate(ESPERA)
+    publica(13);B=abre();r=B.evaluate(ASSUME);x=A.evaluate(PEGA,[raiz+a1+'/'+f for f in TARDE]);ok('3 publicações sem atualizar: a aba antiga ainda acha os arquivos dela',r=='activated' and [y[0] for y in x]==[200,200],(r,[y[0] for y in x]));ctx.close()
+    # a versão em uso é publicada de novo e a instalação falha: o cache em uso fica, e o app abre sem internet
+    ctx=br.new_context(locale='pt-BR',service_workers='allow');ctx.route(lambda x:not x.startswith(raiz),lambda r:r.abort())
+    a1=publica(20);A=abre();A.evaluate(PRONTO);publica(21);A.evaluate(ESPERA);publica(20);REDE['quebra']=a1+'/js/utils.js'
+    A.evaluate("async()=>{const r=await navigator.serviceWorker.getRegistration();try{await r.update()}catch(e){}await new Promise(k=>setTimeout(k,1500))}");k=caches(A);REDE['quebra']=None;REDE['fora']=True
+    try:A.reload(timeout=8000);A.wait_for_selector('#lock',timeout=8000);r=True
+    except Exception as e:r=str(e)[:80]
+    ok('instalação que falha não apaga o cache em uso: abre sem internet','htcs-'+a1 in k and r is True,(k,r));REDE['fora']=False
     br.close()

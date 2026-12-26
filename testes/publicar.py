@@ -70,6 +70,7 @@ with tempfile.TemporaryDirectory() as tmp:
     erros=[(f'sem o marcador {m}',troca('sw.js',m,'0'),m) for m in MARCAS]
     erros+=[('marcador repetido',troca('sw.js',MARCAS[0],MARCAS[0]+'+'+MARCAS[0]),MARCAS[0]),('sw.js já preenchido na origem',lambda s,o:shutil.copy(o/'sw.js',s/'sw.js'),'marcador')]
     erros+=[(f'sem {f}',tira(f),f) for f in('index.html','sw.js','style.css','js/app.js','app.webmanifest','icone-1.png','icone-2.png')]
+    erros+=[('sw.js com erro de sintaxe',lambda s,o:(s/'sw.js').write_text((s/'sw.js').read_text()+'const = ;'),'sintaxe'),('nome de arquivo que não vira endereço',lambda s,o:(s/'js/a#b.js').write_text('1'),'a#b.js')]
     erros+=[('manifesto inválido',lambda s,o:(s/'app.webmanifest').write_text('{'),'JSON'),('manifesto sem ícones',lambda s,o:(s/'app.webmanifest').write_text('{}'),'ícones'),
             ('ícone com outro tamanho',lambda s,o:(s/'icone-1.png').write_bytes(png(5,4)),'5x4'),('ícone de vários tamanhos sem o certo',lambda s,o:(s/'icone-2.png').write_bytes(png(9,9)),'9x9'),
             ('PNG falso',lambda s,o:(s/'icone-1.png').write_text('não sou um PNG, mas tenho mais de 33 bytes'),'não é um PNG')]

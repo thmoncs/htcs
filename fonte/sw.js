@@ -6,6 +6,7 @@ const hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join(
 
 // Baixa tudo e confere o SHA-256 de cada arquivo. Um só que falte ou não bata (site publicado pela metade) cancela a instalação e a versão atual continua
 self.addEventListener('install',e=>e.waitUntil((async()=>{
+  const tinha=await caches.has(CACHE); // a mesma versão pode estar em uso: se esta instalação falhar, o cache dela fica
   try{
     const got=await Promise.all(Object.entries(ARQUIVOS).map(async([p,sum])=>{
       const r=await fetch(url(p),{cache:'no-store'});if(!r.ok)throw new Error(p+' '+r.status);
@@ -13,11 +14,13 @@ self.addEventListener('install',e=>e.waitUntil((async()=>{
       return [p,new Response(b,{headers:{'Content-Type':r.headers.get('Content-Type')||'text/plain'}})]}));
     const c=await caches.open(CACHE);await Promise.all(got.map(([p,r])=>c.put(url(p),r)));
     await Promise.all(EXTRAS.map(p=>c.add(url(p)).catch(()=>{}))); // ícones: se faltarem, o app abre igual
-  }catch(x){await caches.delete(CACHE);throw x}
+  }catch(x){if(!tinha)await caches.delete(CACHE);throw x}
 })()));
-// uma aba ainda aberta pode pedir depois um arquivo da versão dela: ficam os caches das 2 anteriores mais recentes, os outros deste app saem (musicboxd-v3 é o de antes dos módulos)
+// uma aba ainda aberta pode pedir depois um arquivo da versão dela: ficam os caches da que estava em uso (anotada em htcs-ativa) e das mais recentes, 2 ao todo; os outros deste app saem (musicboxd-v3 é o de antes dos módulos)
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
-  const ks=await caches.keys(),old=ks.filter(k=>k.startsWith('htcs-v-')&&k!==CACHE).slice(0,-2); // keys() vem na ordem de criação
+  const nota=await caches.open('htcs-ativa'),em='htcs-'+(await (await nota.match(url('ativa')))?.text()||''),ks=(await caches.keys()).filter(k=>k.startsWith('htcs-v-')&&k!==CACHE), // na ordem de criação
+    fica=[...ks.filter(k=>k!==em),...ks.filter(k=>k===em)].slice(-2),old=ks.filter(k=>!fica.includes(k));
+  await nota.put(url('ativa'),new Response(VERSAO));
   for(const k of [...old,'musicboxd-v3'])await caches.delete(k);await clients.claim()})()));
 self.addEventListener('message',e=>{if(e.data==='assumir')skipWaiting()});
 self.addEventListener('fetch',e=>{

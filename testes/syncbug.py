@@ -34,7 +34,7 @@ def main(d):
     with sync_playwright() as pw:
         br=pw.chromium.launch(args=h.ARGS);sv=Srv(3500);A.sv=sv;url=h.srv(d)
         a=A(br,url,{'width':390,'height':844},empty=True)
-        sv.fail=lambda q:q.headers.get('range','').startswith('2000-')     # cai no 3º pedaço
+        sv.fail=lambda q:q.headers.get('range','').startswith('1998-')     # cai no 3º pedaço
         a.pin();a.settle(1500);sv.fail=None                                  # a internet volta
         for _ in range(6):a.settle(31000)
         mem=a.pg.evaluate("document.querySelector('#synct')?.textContent");disk=len(a.pg.evaluate(h.STORE)['plays'] or {})

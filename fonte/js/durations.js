@@ -9,6 +9,11 @@ import {durMap} from './stats.js';
 import {save, softRender} from './sync.js';
 import {$, fmtTime, lzName, msg, num} from './utils.js';
 
+// Mesma música? 2: mesmo nome sem contar a versão; 1: um dos dois só tem algo a mais entre parênteses ou depois de " - "; 0: outra ("Goodbye Forever" não é "Go")
+const head=x=>lzName(String(x||'').split(/\s*[([]|\s+[-–—]\s/)[0]);
+export function sameTitle(a,b){const x=lzName(baseTitle(a||'')),y=lzName(baseTitle(b||''));return !x||!y?0:x===y?2:head(a)===y||x===head(b)?1:0}
+const best=(l,f,tr,ok)=>[2,1].map(n=>l.find(x=>sameTitle(x[f],tr)===n&&ok(x))).find(Boolean);
+
 // duração de uma música pelo Deezer: só aceita mesmo nome e mesmo artista
 async function dzDuration(ar,tr){
   const want=lzName(baseTitle(tr)),wa=lzName(String(ar).split(/\s*(?:,|&|\bfeat\.?|\bft\.|\bx\b|\be\b)\s*/i)[0]),all=lzName(ar);
@@ -16,8 +21,7 @@ async function dzDuration(ar,tr){
   const clean=x=>String(x).replace(/"/g,'');
   for(const q of [`artist:"${clean(ar)}" track:"${clean(baseTitle(tr))}"`,`${clean(ar)} ${clean(baseTitle(tr))}`]){
     let j;try{j=await deezer('search',{q,limit:10})}catch(e){durErr=true;return 0}
-    const hit=(j?.data||[]).find(x=>{const t=lzName(baseTitle(x.title||'')),a=lzName(x.artist?.name);
-      return t&&a&&x.duration>0&&(t===want||t.startsWith(want)||want.startsWith(t))&&(all.includes(a)||a.includes(wa))});
+    const hit=best(j?.data||[],'title',tr,x=>{const a=lzName(x.artist?.name);return a&&x.duration>0&&(all.includes(a)||a.includes(wa))});
     if(hit)return hit.duration*1000;
   }
   return 0;
@@ -29,8 +33,7 @@ async function itDuration(ar,tr){
   if(!want)return 0;
   for(const country of ['BR','US']){
     let r;try{r=await itunes('search',{term:(noArt?'':ar+' ')+baseTitle(tr),entity:'song',media:'music',country,limit:15})}catch(e){durErr=true;return 0}
-    const hit=r.find(x=>{const t=lzName(baseTitle(x.trackName||'')),a=lzName(x.artistName);
-      return x.trackTimeMillis>0&&t&&(t===want||t.startsWith(want)||want.startsWith(t))&&(noArt||(a&&(all.includes(a)||a.includes(all))))});
+    const hit=best(r,'trackName',tr,x=>{const a=lzName(x.artistName);return x.trackTimeMillis>0&&(noArt||(a&&(all.includes(a)||a.includes(all))))});
     if(hit)return hit.trackTimeMillis;
   }
   return 0;
