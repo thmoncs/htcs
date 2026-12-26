@@ -1,0 +1,2465 @@
+/* htcs: estilos. Organizado por componente; cores e medidas em :root.
+   Alguns seletores aparecem em dois pontos porque a ordem deles muda o resultado: não junte sem conferir a tela. */
+
+/* ===================== Cores, medidas e fontes ===================== */
+/* visual verde pinheiro (htcs) */
+/* barra flutuante embaixo da tela */
+/* VISUAL NOVO: mesmas cores, mesma letra, mesmos tamanhos de texto.
+   Tudo segue uma régua só: respiro 8, margem 20, canto 12, controle 44. */
+:root{
+  --st:#ffb020;
+  --bg:#000;
+  --card:#141414;
+  --card2:#1f1f1f;
+  --tx:#a8a8a8;
+  --mu:#868686;
+  --hi:#a8a8a8;
+  --ac:#a8a8a8;
+  --on-ac:#a8a8a8;
+  --pine:#1f1f1f;
+  --ln:#262626;
+  --disp:"Helvetica Neue",Helvetica,Arial,sans-serif;
+  --mono:"Helvetica Neue",Helvetica,Arial,sans-serif;
+  --barb:max(10px,calc(env(safe-area-inset-bottom) - 10px));
+  --r:12px;
+  --g:8px;
+  --m:20px;
+  --ctl:44px;
+  --rc:6px;
+  --barh:52px;
+  --side:max(var(--m),calc((100% - 720px)/2 + var(--m)));
+  --grip:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .6 0 0 0 0 .6 0 0 0 0 .6 0 0 0 .9 -.35'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='.22'/%3E%3C/svg%3E");
+}
+
+/* ===================== Base da página ===================== */
+/* barras de rolagem invisíveis: a página e as listas rolam normalmente, só não aparece a barrinha */
+*{box-sizing:border-box;scrollbar-width:none}
+/* enquanto troca de tela: a que sai fica por cima, parada na mesma rolagem */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;overflow-x:clip}
+/* encerramento: htcs centralizado no fim da página (sem espaçamento entre letras, para o centro ficar exato) */
+/* página em coluna: o htcs fica sempre no fim da tela, mesmo quando a aba tem pouco conteúdo */
+body{
+  margin:0;
+  -webkit-tap-highlight-color:transparent;
+  display:flex;
+  flex-direction:column;
+  min-height:100vh;
+  min-height:100dvh;
+  font:15px/1.45 "Helvetica Neue",Helvetica,Arial,sans-serif;
+  color:var(--tx);
+  background:var(--bg);
+  overflow-x:clip;
+}
+/* área do relógio/notch quando aberto como app */
+/* espaço acima das abas (mais a área do relógio/notch quando aberto como app) */
+header{
+  margin:auto;
+  padding:16px;
+  width:100%;
+  margin-top:0;
+  margin-bottom:0;
+  padding-bottom:0;
+  max-width:720px;
+  padding-top:calc(16px + env(safe-area-inset-top));
+  padding-left:max(var(--m),env(safe-area-inset-left));
+  padding-right:max(var(--m),env(safe-area-inset-right));
+}
+main{
+  margin:auto;
+  padding:16px;
+  padding-bottom:max(16px,env(safe-area-inset-bottom));
+  width:100%;
+  margin-top:0;
+  margin-bottom:0;
+  flex:1 0 auto;
+  max-width:720px;
+  padding-top:14px;
+  padding-left:max(var(--m),env(safe-area-inset-left));
+  padding-right:max(var(--m),env(safe-area-inset-right));
+}
+body::before{
+  content:'';
+  position:fixed;
+  top:0;
+  left:0;
+  right:0;
+  height:env(safe-area-inset-top);
+  background:var(--bg);
+  z-index:20;
+}
+h1{font-size:20px;margin:0 0 10px}
+h2{margin:24px 0 8px;font:700 20px/1.1 var(--disp);color:var(--tx);text-transform:uppercase;letter-spacing:-.3px}
+.vh{
+  position:absolute;
+  width:1px;
+  height:1px;
+  opacity:0;
+  overflow:hidden;
+  pointer-events:none;
+}
+.ico{
+  width:18px;
+  height:18px;
+  fill:none;
+  stroke:currentColor;
+  stroke-width:2;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+}
+/* nomes tocáveis sem pontilhado; a linha inteira (.op) abre a página do item */
+.lk{
+  background:none;
+  border:0;
+  padding:0;
+  color:inherit;
+  text-align:left;
+  text-decoration:none;
+  position:relative;
+}
+/* o texto é baixo, mas a área que aceita o toque passa dele; nas linhas, o nome cresce para cima e o artista para baixo */
+.lk::after{content:'';position:absolute;inset:-4px 0}
+.row .st>.lk{padding-top:7px;margin-top:-7px}
+.row .st>.lk::after{inset:0}
+.row .st>.mu .lk::after{inset:0 0 -7px}
+.mu{font-size:13px;color:var(--mu)}
+[hidden]{display:none!important}
+summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between}
+summary::-webkit-details-marker{display:none}
+summary::after{
+  content:'';
+  width:9px;
+  height:9px;
+  border:solid var(--mu);
+  border-width:0 2px 2px 0;
+  transform:translateY(-3px) rotate(45deg);
+  margin:0 6px;
+  transition:transform .15s;
+}
+details[open]>summary::after{transform:translateY(3px) rotate(-135deg)}
+a{color:var(--ac)}
+.ol+.fm{margin-top:12px}
+summary h2{margin:16px 0 10px}
+/* páginas de artista, álbum e música: sem sobra em cima, para caber mais na tela */
+header:has(.top:empty){padding-top:env(safe-area-inset-top)}
+.top:has(.hbk){display:block}
+body.opening:has(#lock.see) #main{visibility:hidden}
+body.opening:has(#lock.see) #bar button{pointer-events:none}
+body.opening:has(#lock.see) #bar button:not(.on){opacity:.45}
+::-webkit-scrollbar{display:none}
+/* espaço das fileiras que não estão na página (virtual.js) */
+.vs{height:0;pointer-events:none}
+/* o encaixe do navegador pararia o impulso no fim do que está montado: na lista virtual quem encaixa a fileira é settle(), em virtual.js */
+.sb.fill:has(>.vs){scroll-snap-type:none}
+/* foco do teclado em cartões e linhas (não aparece ao tocar) */
+[role=link]:focus-visible{outline:2px solid #979797;outline-offset:2px;border-radius:4px}
+/* telas e arraste pro lado */
+/* o navegador cuida só da rolagem pra cima e pra baixo; o lado é do arraste entre telas */
+#view{
+  flex:1 0 auto;
+  display:flex;
+  flex-direction:column;
+  width:100%;
+  touch-action:pan-y pinch-zoom;
+  position:relative;
+}
+#view .sb{touch-action:pan-y pinch-zoom}
+html.swiping{-webkit-user-select:none;user-select:none}
+html.swiping #view{will-change:transform}
+html.swiping .end{opacity:0}
+html.swiping #mz,html.swiping #mze,html.swiping #mzg,html.swiping #mzn{will-change:transform}
+#ghost{
+  will-change:transform;
+  left:0;
+  right:0;
+  pointer-events:none;
+  position:fixed;
+  display:flex;
+  flex-direction:column;
+}
+/* Músicas, Álbuns e Artistas */
+main:has(>.vbar){position:relative}
+main:has(>.vbar)>input[type=search]{margin:0}
+/* todas as abas começam na mesma altura */
+#main>.ol:first-child{margin-top:8px}
+main:has(.sb.fill:not([hidden])){padding-bottom:0}
+/* Estatísticas: ao parar de rolar, um quadro inteiro encosta na barra */
+html.snp{scroll-snap-type:y mandatory;scroll-padding-top:calc(env(safe-area-inset-top) + 8px)}
+@media (max-height:520px){
+  html.snp{scroll-snap-type:y proximity}
+}
+html.snp header{scroll-snap-align:start;scroll-margin-top:200px}
+html.snp #rep .rhd,html.snp #rep .kpi,html.snp #rep .card{scroll-snap-align:start}
+html.snp #rbody>.rhd:first-child{scroll-snap-align:none}
+/* logo depois de um título não para: o título nunca fica escondido em cima */
+html.snp #rep .rhd+.nums>:nth-child(-n+2){scroll-snap-align:none}
+html.snp #rep .rhd+.nums>.w1+.kpi{scroll-snap-align:start}
+@media (min-width:601px){
+  html.snp #rep .rhd+.nums>:nth-child(-n+3){scroll-snap-align:none!important}
+}
+html.snp .end{display:block!important}
+body.mzv #mzn{display:flex}
+body.mzv #bar::before{display:none}
+body.mz header,body.mz .end{display:none!important}
+/* a parede vai até o alto da tela (sem a faixa preta do relógio) e a sombra da barra não apaga os números */
+body.mz::before{display:none}
+body.mz #msg:not(:empty){bottom:calc(var(--barh) + var(--barb) + 56px);width:max-content}
+/* avisos ficam acima dos números */
+body:has(#lock) #msg{display:none!important}
+
+/* ===================== Barra de baixo ===================== */
+/* barra de baixo: o fundo desliza até o ícone */
+#bar{
+  position:fixed;
+  z-index:9;
+  left:0;
+  right:0;
+  bottom:var(--barb);
+  display:flex;
+  justify-content:center;
+  pointer-events:none;
+  gap:var(--g);
+  padding:0 max(var(--m),env(safe-area-inset-right)) 0 max(var(--m),env(safe-area-inset-left));
+}
+/* faixa fina e fixa atrás da barra: o conteúdo termina em cima dela, nada aparece pela metade */
+#bar::before{
+  content:'';
+  position:absolute;
+  z-index:-1;
+  left:0;
+  right:0;
+  top:-10px;
+  bottom:calc(0px - var(--barb));
+  background:#000;
+}
+#bar button:active{opacity:.6}
+#bar button:focus-visible{outline:2px solid #979797;outline-offset:-3px}
+#bar svg{stroke-width:1.9;width:21px;height:21px}
+/* a barra é pequena, mas a área que aceita o toque é maior que o desenho */
+#bar button::after{content:'';position:absolute;inset:-8px 0}
+/* a gota de vidro (.lq) e os ícones acesos (.lqi), que só aparecem dentro dela. Quem mexe nas duas é o gota(), no script */
+#bar .lq{
+  position:absolute;
+  left:0;
+  top:0;
+  border-radius:999px;
+  pointer-events:none;
+  transition:opacity .2s;
+  will-change:transform,width,height;
+  background:#ffffff1f;
+}
+#bar .lqi span{display:flex;align-items:center;justify-content:center}
+#bar .bm.no .lq,#bar .bm.no .lqi{opacity:0}
+#bar .bm button:active{opacity:1}
+#bar.sm .bm{opacity:0;transform:scale(.94);pointer-events:none}
+#bar.sm .bq{opacity:1}
+#bar .bq .bp{pointer-events:none;touch-action:manipulation}
+#bar.sm .bq .bp{pointer-events:auto}
+#bar .bq .bh{
+  flex:none;
+  width:var(--barh);
+  height:var(--barh);
+  padding:0;
+  color:#ededed;
+  transform:scale(.7);
+  transition:transform .34s cubic-bezier(.3,1.25,.4,1);
+}
+#bar.sm .bq .bh{transform:none}
+#bar .bh svg{width:25px;height:25px;fill:currentColor}
+#bar.sm .bs2{width:calc(100% - var(--barh) - 8px)}
+#bar .bs2>.ico{flex:none;width:21px;height:21px}
+::placeholder{color:#8f8f8f;opacity:1}
+#bar .bs2 input::placeholder{color:#a0a0a0}
+#bar .bs2 input::-webkit-search-cancel-button{display:none}
+#bar .bs2:focus-within{box-shadow:inset 0 0 0 1px #ffffff40}
+#bar .bx2[hidden]{display:none}
+#bar .bx2 svg{width:17px;height:17px}
+#bar.kb::before{bottom:-14px}
+
+/* ===================== Botões e campos ===================== */
+nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+nav button{
+  width:100%;
+  padding:11px 8px;
+  text-align:center;
+  border-radius:10px;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+nav.sub{grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:14px}
+nav.sub button{padding:9px 6px;font-weight:400}
+nav.sub.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+/* número ímpar de abas: a última ocupa a linha toda, para fechar o retângulo */
+/* campos e botões */
+button{
+  font:inherit;
+  border:1px solid var(--ln);
+  border-radius:8px;
+  padding:8px 12px;
+  cursor:pointer;
+  color:var(--tx);
+  background:var(--card);
+  border-color:var(--ln);
+  transition:transform .16s cubic-bezier(.2,.8,.2,1),background .16s,color .16s;
+}
+/* listas de escolha: mesma altura em qualquer navegador e uma setinha só */
+select{
+  font:inherit;
+  border:1px solid var(--ln);
+  font-size:16px;
+  -webkit-appearance:none;
+  appearance:none;
+  padding-right:34px!important;
+  text-overflow:ellipsis;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23868686' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E")!important;
+  background-repeat:no-repeat!important;
+  background-position:right 12px center!important;
+  background-size:16px!important;
+  color:var(--tx);
+  background:var(--card);
+  padding:0 18px;
+  border-radius:var(--r);
+  min-height:var(--ctl);
+  height:var(--ctl);
+  padding-left:16px;
+  border-color:transparent;
+}
+/* com menos de 16px o Safari do iPhone dá zoom sozinho ao tocar no campo */
+input{
+  font:inherit;
+  border:1px solid var(--ln);
+  border-radius:8px;
+  padding:8px 12px;
+  font-size:16px;
+  color:var(--tx);
+  background:var(--card);
+  border-color:var(--ln);
+}
+textarea{
+  font:inherit;
+  border:1px solid var(--ln);
+  padding:8px 12px;
+  font-size:16px;
+  width:100%;
+  color:var(--tx);
+  background:var(--card);
+  border-color:var(--ln);
+  border-radius:var(--r);
+}
+.btn{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:8px;
+  border:1px solid var(--ln);
+  padding:11px 8px;
+  cursor:pointer;
+  text-align:center;
+}
+.btn:active{opacity:.7}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.drop{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:4px;
+  border:1.5px dashed #3a3a3a;
+  padding:18px;
+  cursor:pointer;
+  text-align:center;
+  position:relative;
+}
+.drop:active{opacity:.7}
+/* selecionado / principal: mesmo fundo das outras abas, só o texto em negrito */
+button.on{background:var(--card);color:var(--tx);border-color:var(--ln);font-weight:700}
+/* abas não selecionadas ficam com o texto mais apagado, a selecionada em branco e negrito */
+nav button:not(.on){color:var(--mu)}
+nav button.on{font-weight:400;background:var(--card2)}
+input[type=text],input[type=search]{width:100%}
+input[type=search],input[type=text]{padding:0 18px}
+.vt button{display:flex;align-items:center;color:var(--mu)}
+.vt .ico{width:16px;height:16px}
+/* ordenar: no Mac fica ao lado dos botões; no iPhone ganha uma linha inteira embaixo */
+.srt{flex:none;width:210px;padding:6px 10px;color:var(--tx)}
+@media (max-width:600px){
+  .srt{order:3;width:100%}
+}
+.dots{
+  background:none;
+  border:0;
+  padding:2px 8px;
+  color:var(--mu);
+  font-size:20px;
+  line-height:1;
+  border-radius:6px;
+}
+.dots:hover{background:var(--ln);color:var(--tx)}
+input[type=search]+.sb,input[type=search]+p,input[type=search]+div{margin-top:14px}
+.seg.seg2 button{padding:8px 0}
+.seg button{
+  width:100%;
+  border:1px solid var(--ln)!important;
+  background:var(--card)!important;
+  color:var(--mu);
+  font-weight:400;
+  font-size:14px;
+  white-space:nowrap;
+}
+.chips button{border-radius:999px}
+.two button{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:8px;
+  padding:11px 8px;
+  min-height:48px;
+  border-radius:var(--r);
+}
+.card .chips button{padding:7px 14px;font-size:14px;background:var(--card2);border-radius:999px}
+.card .seg button.on{background:var(--card2)!important;color:var(--tx);font-weight:700}
+/* botões dentro dos quadros ganham fundo próprio */
+.card button:not(.go):not(.on):not(.dots):not(.lk),.card .btn{background:var(--card2)}
+.card .chips button.on{background:var(--pine);border-color:var(--pine);color:var(--tx)}
+input[type=datetime-local]{padding:0 18px}
+button.go{
+  background:var(--pine)!important;
+  border-color:var(--pine);
+  color:var(--tx);
+  font-weight:600;
+  padding:10px 18px;
+  border-radius:var(--r);
+}
+.seg button{border-radius:var(--r);height:var(--ctl);padding:0 4px;border-color:transparent!important}
+.sw.on{background:#4a4a4a!important}
+.sw.on i{background:var(--tx);transform:translateX(24px)}
+.fm select{width:100%;min-height:46px;height:46px}
+.fm button.go{min-height:48px;width:100%}
+.fm input[type=datetime-local]{padding:0 18px;font-size:16px;-webkit-appearance:none;appearance:none}
+input[type=date]{border-radius:var(--r)}
+.lnew.cat{margin-top:20px}
+.lnew+.tabs,.lb2+.tabs{margin-top:4px}
+
+/* ===================== Avisos, menu, perguntas e tela de código ===================== */
+#msg{margin:8px 0 0;color:var(--ac);font-size:13px}
+#msg:empty{display:none}
+#pop{
+  position:fixed;
+  z-index:10;
+  border:1px solid var(--ln);
+  box-shadow:0 6px 20px #0009;
+  padding:4px;
+  min-width:140px;
+  background:var(--card);
+  border-color:var(--ln);
+  border-radius:12px;
+}
+/* deu certo ou deu errado: o desenho muda (✓ ou !), não só a cor. A classe vem de msg(), em utils.js */
+#msg.ok::before,#msg.er::before{
+  content:'';
+  display:inline-block;
+  width:16px;
+  height:16px;
+  margin-right:8px;
+  vertical-align:-3px;
+  background:center/contain no-repeat;
+}
+#msg.ok::before{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f2f2f2' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 12.5l5.5 5.5L20 7'/%3E%3C/svg%3E")}
+#msg.er::before{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f2f2f2' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 7v6M12 16.8v.1'/%3E%3C/svg%3E")}
+@media (prefers-reduced-motion:no-preference){
+  #msg:not(:empty){animation:msgin .18s ease-out}
+  #msg.out:not(:empty){animation:msgout .16s ease-in forwards}
+}
+/* menu ⋮: tudo no mesmo cinza, sem cores */
+#pop button{
+  display:block;
+  width:100%;
+  border:0;
+  background:none;
+  text-align:left;
+  color:var(--tx);
+}
+#msg button{
+  pointer-events:auto;
+  background:none;
+  border:0;
+  padding:6px 4px 6px 10px;
+  color:#fff;
+  font:inherit;
+  font-weight:700;
+  text-decoration:underline;
+}
+
+/* ===================== Barra de baixo ===================== */
+#bar button{
+  position:relative;
+  width:100%;
+  height:100%;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  border:0;
+  border-radius:999px;
+  padding:0;
+  background:none;
+  color:#8a8a8a;
+  transition:background .18s,color .18s;
+}
+
+/* ===================== Avisos, menu, perguntas e tela de código ===================== */
+#pop button:hover{background:var(--ln)}
+#pop .info{
+  padding:8px 12px;
+  color:var(--mu);
+  font-size:13px;
+  white-space:nowrap;
+  border-bottom:1px solid var(--ln);
+  margin-bottom:4px;
+}
+
+/* ===================== Barra de baixo ===================== */
+#bar .bp{
+  pointer-events:auto;
+  height:var(--barh);
+  border-radius:999px;
+  position:relative;
+  padding:4px;
+  border:0;
+  background:transparent;
+  touch-action:none;
+  -webkit-user-select:none;
+  user-select:none;
+  -webkit-touch-callout:none;
+  -webkit-backdrop-filter:blur(14px) saturate(1.8);
+  backdrop-filter:blur(14px) saturate(1.8);
+  box-shadow:inset 0 0 0 1px #ffffff1f;
+}
+
+/* ===================== Base da página ===================== */
+#main .cut{opacity:0;pointer-events:none}
+
+/* ===================== Barra de baixo ===================== */
+#bar .lqi{
+  position:absolute;
+  inset:0;
+  padding:4px;
+  display:grid;
+  grid-template-columns:repeat(5,minmax(0,1fr));
+  pointer-events:none;
+  color:#f2f2f2;
+  transition:opacity .2s;
+}
+#bar .bx2{flex:none;width:40px;height:40px;color:#b8b8b8}
+
+/* ===================== Avisos, menu, perguntas e tela de código ===================== */
+/* aviso sempre visível, embaixo da tela (antes ficava no topo e sumia ao rolar) */
+#msg:not(:empty){
+  position:fixed;
+  left:50%;
+  transform:translateX(-50%);
+  z-index:60;
+  width:max-content;
+  max-width:min(92vw,640px);
+  margin:0;
+  padding:12px 18px;
+  border-radius:12px;
+  background:#2a2a2a;
+  color:#f2f2f2;
+  font-size:14px;
+  line-height:1.35;
+  box-shadow:0 6px 24px #000a;
+  pointer-events:none;
+  text-align:center;
+  bottom:calc(var(--barh) + var(--barb) + 12px);
+}
+#pop .info b,#pop button.ls{color:var(--tx)}
+#pop.cp{padding:10px;width:274px}
+#pop.cp input{
+  width:100%;
+  height:38px;
+  min-height:38px;
+  margin:0 0 10px;
+  padding:0 12px;
+  border-radius:9px;
+  background:#262626;
+  margin-top:0;
+}
+
+/* ===================== Barra de baixo ===================== */
+#bar .bs2 input{
+  flex:1;
+  min-width:0;
+  height:100%;
+  min-height:0;
+  margin:0;
+  padding:0;
+  border:0;
+  border-radius:0;
+  background:none!important;
+  box-shadow:none!important;
+  outline:0!important;
+  color:#f2f2f2;
+  font-size:17px;
+  -webkit-appearance:none;
+  appearance:none;
+  -webkit-user-select:text;
+  user-select:text;
+}
+
+/* ===================== Avisos, menu, perguntas e tela de código ===================== */
+#pop .cg{
+  display:grid;
+  grid-template-columns:repeat(5,44px);
+  grid-auto-rows:44px;
+  gap:8px;
+  height:200px;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  scroll-snap-type:y mandatory;
+  scrollbar-width:none;
+}
+#pop .cg::-webkit-scrollbar{display:none}
+#pop .cg .rdd .cv{border-radius:50%}
+#pop.cp input:focus{outline:0;border-color:transparent;box-shadow:none;background:#2e2e2e}
+#pop.cp .cg{margin:0;padding:0}
+#pop .cg .on{position:relative}
+#pop .cg .on::after{content:'';position:absolute;inset:0;border:2px solid #dedede;border-radius:7px}
+#pop .cg .rdd.on::after{border-radius:50%}
+#pop .cg p{grid-column:1/-1;margin:0;padding:10px 2px;color:var(--mu);font-size:14px}
+#pop.ctx .cm button span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#pop.ctx .cm button+button::before{
+  content:'';
+  position:absolute;
+  top:0;
+  left:50px;
+  right:16px;
+  height:1px;
+  background:#ffffff14;
+}
+#pop.ctx .cm button:active{background:#ffffff14}
+#pop.ctx .cm .ico{flex:none;width:20px;height:20px;stroke-width:1.8;color:#b4b4b4}
+.pi b{color:var(--tx)}
+/* tela de entrada (estilo desbloqueio do iPhone) */
+#lock{
+  position:fixed;
+  inset:0;
+  z-index:50;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  padding:24px;
+  padding-top:max(24px,env(safe-area-inset-top));
+  padding-bottom:max(24px,env(safe-area-inset-bottom));
+  justify-content:safe center;
+  overflow-y:auto;
+  -webkit-user-select:none;
+  user-select:none;
+  background:var(--bg);
+}
+#lock>*{flex-shrink:0}
+#lock .lt{margin-bottom:8px;font:700 34px/1 var(--disp);letter-spacing:-.5px}
+#lock .lm{
+  color:var(--mu);
+  font-size:15px;
+  min-height:44px;
+  max-width:300px;
+  text-align:center;
+  overflow-wrap:anywhere;
+  margin-bottom:14px;
+}
+#lock .dt{display:flex;gap:18px;margin-bottom:40px}
+#lock .dt i{width:13px;height:13px;border-radius:50%;border:1.5px solid var(--tx)}
+#lock .dt i.f{background:var(--tx)}
+#lock .kp{display:grid;grid-template-columns:repeat(3,76px);gap:16px 26px}
+#lock .kp button{
+  width:76px;
+  height:76px;
+  border-radius:50%;
+  border:0;
+  padding:0;
+  font:400 30px -apple-system,system-ui,sans-serif;
+}
+
+/* ===================== Botões e campos ===================== */
+/* páginas de álbum, artista e música */
+#main>button[data-back]{border:0;font:12px var(--mono);text-transform:uppercase}
+
+/* ===================== Avisos, menu, perguntas e tela de código ===================== */
+#lock .kp button{background:var(--card);color:var(--tx);font-family:var(--disp)}
+
+/* ===================== Barra de baixo ===================== */
+#bar button.on{background:#ffffff24;color:#dedede}
+
+/* ===================== Botões e campos ===================== */
+#main>button[data-back]{
+  position:relative;
+  z-index:2;
+  display:flex;
+  align-items:center;
+  height:36px;
+  padding:0 14px;
+  border-radius:999px;
+  color:var(--tx);
+  background:#141414cc;
+}
+
+/* ===================== Avisos, menu, perguntas e tela de código ===================== */
+#lock .kp button:active{background:#3a3a3c}
+
+/* ===================== Barra de baixo ===================== */
+#bar .bm button.on{background:none;color:#8a8a8a}
+
+/* ===================== Avisos, menu, perguntas e tela de código ===================== */
+#lock .kp .nb{font-size:16px;background:none;font-family:inherit}
+#lock .kp .nb:active{background:none;opacity:.5}
+#lock.shake :is(.dt,.em){animation:sh .4s}
+/* e-mail: mais para o alto, para o teclado do iPhone não cobrir o campo */
+#lock[data-step=email]{justify-content:flex-start;padding-top:max(16vh,calc(env(safe-area-inset-top) + 24px))}
+#lock .em{display:grid;gap:12px;width:100%;max-width:320px;margin-top:10px}
+#lock .em input{width:100%;height:48px;padding:0 18px;border-radius:var(--r);text-align:center;-webkit-user-select:text;user-select:text}
+#lock .em button{height:48px;border-radius:var(--r);background:var(--card2);font-weight:700}
+#lock .la{display:flex;flex-wrap:wrap;justify-content:center;gap:0 20px;min-height:44px;margin-top:18px}
+#lock .la button{min-height:44px;padding:0 6px;border:0;background:none;font-size:14px;color:var(--mu)}
+#lock .la button:disabled{opacity:.6;cursor:default}
+#lock :is(button,input):focus-visible{outline:2px solid #979797;outline-offset:2px}
+@media (max-height:700px){
+  #lock .dt{margin-bottom:22px}
+  #lock .kp{grid-template-columns:repeat(3,66px);gap:8px 26px}
+  #lock .la{margin-top:10px}
+  #lock .kp button{height:66px;width:66px}
+}
+#lock.see{background:none;pointer-events:none}
+#lock.see>*{visibility:hidden}
+.opening #lock .kp{opacity:.25;pointer-events:none}
+#ask{
+  position:fixed;
+  inset:0;
+  z-index:55;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:24px;
+  background:#000b;
+}
+#ask h3{
+  margin:0 0 8px;
+  font-size:17px;
+  line-height:1.25;
+  font-weight:700;
+  color:var(--tx);
+  overflow-wrap:anywhere;
+  text-align:center;
+}
+#ask p{
+  margin:0 0 18px;
+  font-size:14px;
+  line-height:1.45;
+  color:#8a8a8a;
+  text-align:center;
+  overflow-wrap:anywhere;
+}
+#ask input{width:100%;margin:0 0 14px;background:#242424;border-radius:12px;text-align:center}
+#ask .bf{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#ask button:focus-visible{outline:2px solid #979797;outline-offset:2px}
+.ctx .ch2{
+  width:272px;
+  flex:none;
+  background:#1c1c1c;
+  border-radius:16px;
+  overflow:hidden;
+  display:flex;
+  align-items:center;
+  gap:12px;
+  padding:12px;
+  height:76px;
+}
+.ctx .ch2.rdd .cv{border-radius:50%}
+.ctx .ch2 .tx{flex:1;min-width:0;font-size:12.5px;line-height:1.3;color:#8f8f8f}
+.ctx .ch2 .tx>b{font-size:15px;line-height:1.3;font-weight:700;color:#ececec}
+.ctx .ch2 .tx i{font-style:normal}
+
+/* ===================== Folhas que sobem de baixo: banner e listas ===================== */
+/* trocar o fundo desfocado: folha que sobe de baixo, com a prévia aparecendo atrás */
+#bsh{
+  position:fixed;
+  inset:0;
+  z-index:40;
+  display:flex;
+  flex-direction:column;
+  justify-content:flex-end;
+  overscroll-behavior:contain;
+}
+#bsh .bx{
+  width:100%;
+  max-width:720px;
+  margin:0 auto;
+  height:min(66vh,620px);
+  height:min(66dvh,620px);
+  display:flex;
+  flex-direction:column;
+  background:#141414;
+  border-radius:20px 20px 0 0;
+  padding:16px 16px max(16px,env(safe-area-inset-bottom));
+  box-shadow:0 -8px 32px #000c;
+}
+
+/* ===================== Avisos, menu, perguntas e tela de código ===================== */
+#ask .bx{
+  width:100%;
+  max-width:340px;
+  background:#1a1a1a;
+  border-radius:20px;
+  padding:22px 18px 18px;
+  box-shadow:0 12px 48px #000;
+}
+
+/* ===================== Folhas que sobem de baixo: banner e listas ===================== */
+#bsh .bt1{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  min-height:32px;
+  margin-bottom:10px;
+  font-weight:700;
+  font-size:17px;
+  color:var(--tx);
+}
+#bsh .bt1 button{background:none;border:0;padding:6px 0 6px 12px;font-size:14px;color:var(--mu)}
+#bsh .bn{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:6px;margin-bottom:12px}
+#bsh .bn button{
+  height:38px;
+  padding:0 2px;
+  border:0;
+  border-radius:10px;
+  font-size:13.5px;
+  color:var(--mu);
+  background:#1c1c1c;
+}
+
+/* ===================== Avisos, menu, perguntas e tela de código ===================== */
+#pop .cg button{
+  width:44px;
+  height:44px;
+  min-height:0;
+  padding:0;
+  border-radius:7px;
+  scroll-snap-align:start;
+}
+#ask .bf button{
+  height:46px;
+  border:0;
+  border-radius:12px;
+  background:#262626;
+  color:var(--tx);
+  padding:0 8px;
+}
+
+/* ===================== Folhas que sobem de baixo: banner e listas ===================== */
+#bsh .bn button.on{background:#2e2e2e;color:var(--tx);font-weight:700}
+
+/* ===================== Avisos, menu, perguntas e tela de código ===================== */
+#ask .bf button[type=submit]{background:#3a3a3a;font-weight:700}
+
+/* ===================== Folhas que sobem de baixo: banner e listas ===================== */
+#bsh .bg{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+#bsh .bgg{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px 8px;padding:4px;align-items:start}
+#bsh .bk{
+  background:none;
+  border:0;
+  padding:0;
+  border-radius:8px;
+  text-align:left;
+  min-width:0;
+}
+#bsh .bk .cv{display:flex!important;width:46px;font-size:16px;border-radius:7px}
+
+/* ===================== Avisos, menu, perguntas e tela de código ===================== */
+#pop .cg .cv{display:flex!important;width:44px;height:44px;border-radius:7px;font-size:16px}
+
+/* ===================== Folhas que sobem de baixo: banner e listas ===================== */
+#bsh .bk.rdd .cv{border-radius:50%}
+#bsh .bk span.t{
+  display:-webkit-box;
+  -webkit-line-clamp:2;
+  -webkit-box-orient:vertical;
+  overflow:hidden;
+  margin-top:5px;
+  font-size:11px;
+  line-height:1.25;
+  color:var(--mu);
+  overflow-wrap:anywhere;
+}
+#bsh .bk.on .cv{box-shadow:0 0 0 2px #141414,0 0 0 4px #dedede}
+#bsh .bk.on span.t{color:var(--tx)}
+#bsh .bk .cv:not(.has){opacity:.45}
+#bsh button:focus-visible{outline:2px solid #979797;outline-offset:2px}
+#bsh .bf{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+#bsh .bf button{height:46px;border:0;border-radius:12px;background:#222}
+#bsh .bf button[data-bsave]{background:#3a3a3a;font-weight:700}
+
+/* ===================== Avisos, menu, perguntas e tela de código ===================== */
+#pop.ctx .cm button{
+  position:relative;
+  display:flex;
+  align-items:center;
+  gap:14px;
+  width:100%;
+  height:48px;
+  padding:0 16px;
+  border:0;
+  border-radius:0;
+  background:none;
+  color:#e2e2e2;
+  font-size:15px;
+  text-align:left;
+}
+
+/* ===================== Folhas que sobem de baixo: banner e listas ===================== */
+/* folha de criar, editar e adicionar */
+#lsh{
+  position:fixed;
+  inset:0;
+  z-index:40;
+  display:flex;
+  flex-direction:column;
+  justify-content:flex-end;
+  background:#000a;
+  overscroll-behavior:contain;
+}
+#lsh .bx.tall{height:92vh;height:92dvh}
+@media (min-width:601px){
+  #lsh .bx.tall{height:min(80vh,720px)}
+}
+#lsh .bt1{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  min-height:32px;
+  margin-bottom:10px;
+  font-weight:700;
+  font-size:17px;
+  color:var(--tx);
+}
+#lsh .bt1 button{background:none;border:0;padding:6px 0 6px 12px;font-size:15px;color:var(--tx)}
+#lsh .ebody{overflow-y:auto;min-height:0}
+#lsh .lb{width:100%;aspect-ratio:2/1;border:0;padding:0;display:block}
+#lsh .lb.ed{touch-action:none;cursor:grab}
+#lsh .lb.none{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:8px;
+  color:#a8a8a8;
+  font-size:14px;
+}
+#lsh .lb i{
+  position:absolute;
+  z-index:2;
+  background:#fff;
+  opacity:0;
+  transition:opacity .15s;
+  pointer-events:none;
+}
+#lsh .lb i.v{left:50%;top:0;bottom:0;width:1px}
+#lsh .lb i.h{top:50%;left:0;right:0;height:1px}
+#lsh .lb.cx i.v,#lsh .lb.cy i.h{opacity:.75}
+#lsh .zm{
+  display:flex;
+  align-items:center;
+  gap:12px;
+  margin:10px 2px 0;
+  color:var(--mu);
+  font-size:13px;
+}
+#lsh .zm input{
+  flex:1;
+  min-width:0;
+  height:32px;
+  margin:0;
+  accent-color:#dedede;
+  background:none;
+}
+#lsh .ch{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:6px 0 0}
+#lsh .ch button{
+  height:38px;
+  padding:0 2px;
+  border:0;
+  border-radius:10px;
+  font-size:13.5px;
+  color:var(--tx);
+  background:#222;
+}
+#lsh .sg button{height:38px;padding:0 2px;border:0;border-radius:10px;font-size:13.5px}
+#lsh .ebody>textarea{
+  display:block;
+  width:100%;
+  margin:10px 0 0;
+  background:#1e1e1e;
+  border-color:transparent;
+  border-radius:var(--r);
+  font-size:16px;
+  padding:12px 16px;
+  height:76px;
+  resize:none;
+}
+#lsh .ebody>input,#lsh .bx>input{
+  display:block;
+  width:100%;
+  margin:10px 0 0;
+  background:#1e1e1e;
+  border-color:transparent;
+  border-radius:var(--r);
+  font-size:16px;
+}
+#lsh .bf{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+#lsh .bf button{height:46px;border:0;border-radius:12px;background:#222;color:var(--tx)}
+#lsh .sg button{background:#1c1c1c;color:var(--mu)}
+#lsh .bf .ok{background:#3a3a3a;font-weight:700}
+#lsh .sg{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:6px;margin:10px 0}
+#lsh .sg button.on{background:#2e2e2e;color:var(--tx);font-weight:700}
+#lsh .bg{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+#lsh .bg .cv{display:flex!important}
+#lsh .bgg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px 10px;padding:4px;align-items:start}
+@media (min-width:601px){
+  #lsh .bgg{grid-template-columns:repeat(7,minmax(0,1fr))}
+}
+#lsh .bk .cv{width:100%;font-size:20px;border-radius:7px}
+#lsh .bk.rdd .cv,#lsh .lw.rdd .cv{border-radius:50%}
+#lsh .bk span.t{
+  display:-webkit-box;
+  -webkit-line-clamp:2;
+  -webkit-box-orient:vertical;
+  overflow:hidden;
+  margin-top:5px;
+  font-size:11.5px;
+  line-height:1.25;
+  color:var(--mu);
+  overflow-wrap:anywhere;
+}
+#lsh .bk.on .cv{box-shadow:0 0 0 2px #141414,0 0 0 4px #dedede}
+#lsh .bk .cv:not(.has){opacity:.45}
+#lsh .lw .cv{flex:none;width:42px;font-size:15px;border-radius:5px}
+#lsh .lw .tx{flex:1;min-width:0}
+#lsh .lw .tx span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px}
+#lsh .lw .tx .mu{font-size:12.5px;margin-top:2px}
+#lsh .lw em{
+  flex:none;
+  width:28px;
+  height:28px;
+  margin-right:2px;
+  border-radius:50%;
+  background:#262626;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-style:normal;
+}
+
+/* ===================== Base da página ===================== */
+body.mzv #mz,body.mzv #mzg{display:block}
+
+/* ===================== Folhas que sobem de baixo: banner e listas ===================== */
+#lsh .lw em svg{width:15px;height:15px;stroke-width:2.4}
+#lsh .lw.on em{background:#dedede;color:#111}
+#lsh .lw.or{position:relative;background:#141414;touch-action:pan-y}
+#lsh .lw .gr{
+  flex:none;
+  width:48px;
+  height:58px;
+  padding:0;
+  border:0;
+  background:none;
+  color:#8a8a8a;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  touch-action:none;
+  cursor:grab;
+}
+#lsh .lw .gr svg{width:20px;height:20px}
+#lsh .orde .lw.or{transition:transform .18s cubic-bezier(.2,.8,.2,1)}
+#lsh .orde .lw.or.up{z-index:2;transition:none;background:#262626;border-radius:12px;box-shadow:0 8px 24px #000a}
+#lsh .bg>p{color:var(--mu);font-size:14px;padding:8px 4px;margin:0}
+#lsh .ed:focus-visible,#lsh button:focus-visible{outline:2px solid #979797;outline-offset:2px}
+
+/* ===================== Globo do Início ===================== */
+/* globo do Início */
+#mz{
+  display:none;
+  position:fixed;
+  left:0;
+  right:0;
+  cursor:grab;
+  top:0;
+  width:100%;
+  height:100%;
+  height:100lvh;
+  z-index:1;
+  touch-action:none;
+  background:#000;
+  -webkit-user-select:none;
+  user-select:none;
+  -webkit-touch-callout:none;
+}
+#mzg{
+  display:none;
+  position:fixed;
+  left:0;
+  right:0;
+  bottom:0;
+  height:calc(var(--barh) + var(--barb) + 106px);
+  z-index:2;
+  pointer-events:none;
+  background:linear-gradient(#0000,#000000e0 42%,#000000b8);
+}
+#mzn{
+  display:none;
+  position:fixed;
+  left:0;
+  right:0;
+  justify-content:space-between;
+  z-index:8;
+  pointer-events:none;
+  margin:auto;
+  padding:0 14px;
+  max-width:440px;
+  width:calc(100% - 40px);
+  bottom:calc(var(--barh) + var(--barb) + 9px);
+  font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;
+  text-align:center;
+  white-space:nowrap;
+}
+#mzn span{display:block;font-size:9px;line-height:1.3;color:#8a8a8a;text-transform:uppercase}
+#mzn b{display:block;font-size:15px;line-height:1.3;font-weight:700;color:#e6e6e6}
+/* capas de verdade sobre as figuras, quando a parede está de perto (em cores) */
+#mze{
+  display:none;
+  position:fixed;
+  pointer-events:none;
+  z-index:1;
+  inset:5px;
+  height:calc(100lvh - 10px);
+  border-radius:52px;
+  box-shadow:0 0 8px 60px #000;
+}
+#pvi{
+  position:absolute;
+  left:53px;
+  top:16px;
+  width:62px;
+  height:62px;
+  border-radius:2px;
+  object-fit:cover;
+}
+/* cartão do álbum: abre em volta da figura tocada */
+#pv{
+  position:fixed;
+  inset:0;
+  z-index:7;
+  display:none;
+  touch-action:none;
+  -webkit-user-select:none;
+  user-select:none;
+  -webkit-touch-callout:none;
+}
+#pv.on{display:block}
+#pvd{position:absolute;inset:0;background:#000}
+#pvc{
+  position:absolute;
+  left:0;
+  top:0;
+  width:168px;
+  min-height:172px;
+  padding:94px 16px 16px;
+  text-align:center;
+  cursor:pointer;
+  will-change:transform,clip-path;
+}
+#pvb{position:absolute;inset:0;background:#171717}
+#pvf{
+  position:absolute;
+  left:53px;
+  top:16px;
+  width:62px;
+  height:62px;
+  border-radius:2px;
+}
+#pvt{position:relative}
+#pvt p{
+  margin:0;
+  font-size:12px;
+  line-height:16px;
+  color:#8a8a8a;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+
+/* ===================== Estatísticas ===================== */
+/* mesmo espaço entre todos os quadros */
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.nums b{display:block;font-size:24px;font-family:var(--disp)!important;font-weight:700!important;color:var(--tx)}
+.nums .card{margin-bottom:0;border-radius:4px}
+.nums .dur b{
+  display:inline;
+  font-size:24px;
+  margin-right:1px;
+  font-family:var(--disp)!important;
+  font-weight:700!important;
+  color:var(--tx);
+}
+/* quadros de número: nome, valor e detalhe, uma linha cada, todos da mesma altura e no mesmo padrão do Início */
+.nums.k4{grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--g);margin-bottom:var(--g)}
+@media (min-width:760px){
+  .nums.k4{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@media (min-width:601px){
+  .nums.k4.k3{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+/* números grandes continuam na fonte do sistema */
+.dur{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline;margin-bottom:4px}
+
+/* ===================== Base da página ===================== */
+/* espaço no fim da página, para a barra não cobrir o último item, e avisos acima dela */
+/* assinatura do rodapé: sempre na mesma altura */
+.end{
+  margin-top:auto!important;
+  flex:none;
+  width:100%;
+  text-align:center;
+  padding:40px 0 max(32px,env(safe-area-inset-bottom));
+  margin:0;
+}
+
+/* ===================== Botões e campos ===================== */
+.vt{display:flex;align-items:center}
+
+/* ===================== Avisos, menu, perguntas e tela de código ===================== */
+.pi{margin-top:4px}
+
+/* ===================== Estatísticas ===================== */
+.dur span{white-space:nowrap}
+/* letras do tempo (A M D H) em maiúsculo pequeno */
+.dur .un{font-style:normal;text-transform:uppercase;letter-spacing:.4px;margin-left:1px}
+/* gráficos e o resto */
+.bars>i{flex:1;min-width:2px;border-radius:3px 3px 0 0;cursor:pointer;transition:background .15s}
+.bars>i.pk{background:#8a8a8a}
+.bars>i:hover,.bars>i.sel{background:var(--ac)}
+.kpi span{font-size:10px;letter-spacing:1px;line-height:1.3;color:var(--mu);text-transform:uppercase}
+.kpi b::first-letter{text-transform:uppercase}
+.kpi small{font-size:12px;line-height:1.3;color:var(--mu)}
+@media (max-width:600px){
+  .kpi.w1{grid-column:1/-1}
+}
+.rhd h2{margin:0;font-size:min(16.5px,4.2vw);white-space:nowrap}
+.rhd p{margin:5px 0 0;font-size:13px;white-space:nowrap}
+.rdates label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mu)}
+
+/* ===================== Botões e campos ===================== */
+.fm label{
+  display:flex;
+  flex-direction:column;
+  gap:5px;
+  font-size:13px;
+  color:#8a8a8a;
+  min-width:0;
+}
+
+/* ===================== Estatísticas ===================== */
+.rdates input{width:100%;background:var(--card2);min-height:42px}
+
+/* ===================== Botões e campos ===================== */
+.fm input{width:100%;min-height:46px}
+input[type=text],input[type=search],input[type=datetime-local]{
+  border-radius:var(--r);
+  min-height:var(--ctl);
+  height:var(--ctl);
+  padding-left:16px;
+  border-color:transparent;
+}
+.fm input{height:46px}
+
+/* ===================== Estatísticas ===================== */
+.rnav select{width:100%;text-align:center;background:var(--card2);padding-left:34px!important}
+.rnav button{border-radius:var(--r);height:var(--ctl)}
+.card .rnav button{background:var(--card2);font-size:22px;line-height:1;padding:0;border-radius:var(--r)}
+
+/* ===================== Botões e campos ===================== */
+.card .seg button{
+  width:100%;
+  border:1px solid var(--ln)!important;
+  background:var(--card)!important;
+  color:var(--mu);
+  font-weight:400;
+  font-size:14px;
+  white-space:nowrap;
+}
+.vt button.on{background:var(--pine);color:var(--tx)}
+.seg button.on{background:var(--card2)!important;color:var(--tx);font-weight:700}
+.card button.go{
+  background:var(--pine)!important;
+  border-color:var(--pine);
+  color:var(--tx);
+  font-weight:600;
+  padding:10px 18px;
+  border-radius:var(--r);
+}
+.card .seg button{border-radius:var(--r);height:var(--ctl);padding:0 4px;border-color:transparent!important}
+
+/* ===================== Estatísticas ===================== */
+.card.rctl .chips button{
+  height:var(--ctl);
+  padding:0;
+  border:0;
+  border-radius:var(--r);
+  background:var(--card);
+  color:var(--mu);
+}
+.card.rctl .chips button.on{background:var(--card2);color:var(--tx);font-weight:700}
+.card.rctl .rnav button{border-color:transparent}
+.gbig b{font-size:24px;font-family:var(--disp)!important;font-weight:700!important;color:var(--tx)}
+.dur b{
+  display:inline;
+  margin-right:1px;
+  font-family:var(--disp)!important;
+  font-weight:700!important;
+  color:var(--tx);
+  font-size:22px;
+}
+.kpi b{margin:3px 0 2px;font-size:20px!important;line-height:1.15}
+.gbig b{line-height:1.2}
+.hbt i{display:block;height:100%;background:var(--tx);border-radius:4px}
+
+/* ===================== Botões e campos ===================== */
+.sw i{width:26px;height:26px;border-radius:50%;background:var(--mu);transition:transform .18s}
+
+/* ===================== Estatísticas ===================== */
+.bars>i{background:#3a3a3a}
+.nchips span{border-radius:999px;padding:6px 12px;font-size:13px;background:var(--card2);color:var(--tx)}
+#rep .card{transition:opacity .14s,transform .16s cubic-bezier(.2,.8,.2,1);margin-bottom:0}
+#rep .nums+.card{margin-top:var(--g)}
+#rep .rhd{margin:24px 0 12px}
+#rep .rhd h2{font-size:16.5px;line-height:1.2}
+#rep .card h2{font-size:16.5px;line-height:1.2;margin:0 0 14px}
+#rep .hb:last-child{margin-bottom:-8px}
+#rep .card .gbig:last-child,#rep .card p:last-child{margin-bottom:0}
+#rep .card+.card{margin-top:var(--g)}
+#main .nums.k4{gap:var(--g);margin-bottom:0}
+.rctl>*{margin:0!important}
+.rctl .chips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--g)}
+.rctl .rdates{gap:var(--g)}
+.rctl .rdates input{
+  height:var(--ctl);
+  border-color:transparent;
+  border-radius:var(--r);
+  padding:0 14px;
+  -webkit-appearance:none;
+  appearance:none;
+}
+.rctl .rnav select{border-color:transparent}
+#rbody .card+.card{margin-top:var(--g)}
+
+/* ===================== Buscar e Listas ===================== */
+.lb>img{
+  position:absolute;
+  max-width:none;
+  aspect-ratio:1;
+  object-fit:cover;
+  pointer-events:none;
+  -webkit-user-drag:none;
+}
+.lb:has(>img)::after{content:'';position:absolute;inset:0;background:linear-gradient(#0000 40%,#000c);pointer-events:none}
+.lb .ln span{display:block;margin-top:3px;font-size:12.5px;color:#c4c4c4}
+.lb.pg{z-index:1;margin:12px 0 var(--g);aspect-ratio:2/1}
+@media (min-width:601px){
+  .lb.pg{aspect-ratio:3/1}
+}
+.lb.pg:not(:has(>img)){aspect-ratio:auto;height:96px}
+.lb.pg .ln{right:56px}
+.lb.pg .ln b{font-size:24px}
+.nocv #main .lb>img,.nocv #main .lb:has(>img)::after{display:none}
+.nocv #main .lb.pg{aspect-ratio:auto;height:96px}
+/* Buscar: cartões em cinza com as mesmas formas dos quadradinhos do globo */
+#findres:has(>.hub){margin-top:0;padding-top:0}
+@media (max-width:600px){
+  .hg>.hub-card:last-child:nth-child(odd){grid-column:1/-1}
+}
+.hub-card svg{
+  position:absolute;
+  right:-6px;
+  top:50%;
+  width:104px;
+  height:104px;
+  transform:translateY(-50%);
+  fill:#fff;
+  opacity:.13;
+}
+.hub-card b{
+  position:absolute;
+  left:12px;
+  right:12px;
+  bottom:10px;
+  font-size:16px;
+  line-height:1.15;
+  font-weight:700;
+  overflow-wrap:anywhere;
+  text-shadow:0 1px 6px #0006;
+}
+.hub-card:active{transform:scale(.97)}
+#main>.stt{position:relative;z-index:1;margin:14px 0 12px}
+.lcs .lc{
+  display:block;
+  width:100%;
+  height:calc(40cqw + var(--e,0px));
+  padding:0;
+  border:0;
+  text-align:left;
+  cursor:pointer;
+}
+@media (min-width:601px){
+  .lcs .lc{height:calc(20cqw + var(--e,0px))}
+}
+.lcs .lc:not(:has(>img)){height:calc(84px + var(--e,0px))}
+@media (min-width:601px){
+  .lcs .lc:not(:has(>img)){height:calc(20cqw + var(--e,0px))}
+}
+.lc:active{transform:scale(.98)}
+
+/* ===================== Opções ===================== */
+/* Opções */
+.opts{border-top:1px solid var(--ln)}
+.opt select{font:400 16px "Helvetica Neue",Helvetica,Arial,sans-serif;text-transform:none}
+/* Opções: cada linha abre o que tem dentro */
+.opx{border-bottom:1px solid var(--ln)}
+.opx summary{font-weight:600;font-size:16px;color:var(--tx);min-height:48px}
+.opx h2{display:none}
+.opx .card{margin:2px 0 14px}
+
+/* ===================== Quadros ===================== */
+.sx>div{
+  min-width:0;
+  padding:14px 16px;
+  background:var(--card);
+  border:1px solid var(--ln);
+  border-radius:var(--r);
+  border-color:transparent;
+}
+.sx>div.full{grid-column:1/-1}
+.sx dt{font:10px var(--mono);letter-spacing:1px;color:var(--mu);text-transform:uppercase}
+.sx dd{
+  margin:6px 0 0;
+  font:700 24px/1.1 var(--disp);
+  color:var(--tx);
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+.sx>div.wide{grid-column:1/-1}
+@media (max-width:600px){
+  .sx>div.mwide{grid-column:1/-1}
+}
+/* estatísticas do artista */
+.sx.fx{grid-template-columns:repeat(3,minmax(0,1fr));margin:12px 0 4px}
+@media (max-width:600px){
+  .sx.fx{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+.sx.fx>div{padding:9px 14px}
+@media (max-width:360px){
+  .sx.fx>div{padding:9px 12px}
+}
+@media (min-width:601px){
+  .sx.fx.f4{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+.sx.fx dd{margin-top:3px;font-size:19px}
+
+/* ===================== Base da página ===================== */
+main>.sx:first-child{margin-top:0}
+
+/* ===================== Botões e campos ===================== */
+/* ajuste fino */
+input[type=search]+.vbar{margin-top:var(--g)}
+
+/* ===================== Quadros ===================== */
+@media (max-width:360px){
+  .sx.fx dd{font-size:17px}
+}
+.card>b{font-family:var(--disp)!important;font-weight:700!important;color:var(--tx)}
+/* a linha do ano e Tempo/Plays alinhada; botões no alto de um quadro sem sobra em cima */
+.card>.seg:first-child{margin-top:0}
+
+/* ===================== Páginas de artista, álbum e música ===================== */
+.hero .cv{width:84px;flex:none;font-size:30px}
+.hero.rd .cv{border-radius:50%}
+.hero h2{font:700 26px/1.05 var(--disp)!important;text-transform:uppercase}
+.hero.rd>.cv{border-radius:50%}
+.hero .ht h2{margin:0 0 6px!important;overflow-wrap:anywhere}
+.hero .ht .mu{color:var(--tx)}
+.bd:has(img)::after{content:'';position:absolute;inset:0;background:var(--grip)}
+.nocv .bd:not([data-cv^="@"]):not(.own),.noart .bd[data-cv^="@"]:not(.own){display:none}
+/* telas bem estreitas */
+.tabs button{
+  height:var(--ctl);
+  padding:0 2px;
+  background:none;
+  border:0;
+  border-radius:0;
+  color:var(--mu);
+  font-size:14px;
+  white-space:nowrap;
+}
+
+/* ===================== Botões e campos ===================== */
+.vt button{
+  width:40px;
+  height:36px;
+  padding:0;
+  justify-content:center;
+  border:0;
+  border-radius:8px;
+  background:none;
+}
+
+/* ===================== Páginas de artista, álbum e música ===================== */
+@media (max-width:360px){
+  .tabs button{font-size:12px}
+}
+.tabs::after{
+  content:'';
+  position:absolute;
+  left:0;
+  bottom:-1px;
+  width:calc(100%/var(--n));
+  height:2px;
+  background:var(--tx);
+  transform:translateX(calc(var(--i)*100%));
+  transition:transform .28s cubic-bezier(.3,1.2,.4,1);
+}
+.panes .sb{margin-top:0;border-top:0}
+
+/* ===================== Buscar e Listas ===================== */
+.sb.hub{margin-top:var(--g);border-top:0}
+
+/* ===================== Páginas de artista, álbum e música ===================== */
+.panes .sx.fx{margin:var(--g) 0 0}
+.panes .sb>.ol:first-child{margin-top:16px}
+/* discos do artista: um respiro embaixo das abas, igual em qualquer ponto da rolagem */
+.panes .sb:has(>.grid){scroll-padding-top:12px}
+.panes .sb>.grid:first-child{padding-top:12px}
+
+/* ===================== Buscar e Listas ===================== */
+.sb.hub .grid.hg{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:0}
+@media (min-width:601px){
+  .sb.hub .grid.hg{grid-template-columns:repeat(5,minmax(0,1fr))}
+}
+.sb.lcs .grid.lg{grid-template-columns:minmax(0,1fr);gap:var(--g);padding:0}
+@media (min-width:601px){
+  .sb.lcs .grid.lg{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+
+/* ===================== Páginas de artista, álbum e música ===================== */
+.panes .sb>.grid+.row{margin-top:8px}
+.solo .sx.fx{margin:var(--g) 0 0}
+
+/* ===================== Capas, cartões e grades ===================== */
+/* fileiras todas da mesma altura */
+.grid{display:grid}
+/* escolha entre quadradinhos e lista (Músicas, Álbuns, Artistas) */
+/* cartões todos com a mesma altura; a capa entra pela direita e some no cinza */
+.grid.cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--g)}
+@media (min-width:700px){
+  .grid.cards{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}
+}
+@media (min-width:601px){
+  .grid.cards{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .grid:not(.cards):not(.g3){grid-template-columns:repeat(6,minmax(0,1fr))}
+}
+/* capas grandes: 3 por linha no iPhone, 5 no Mac */
+.grid:not(.cards){grid-template-columns:repeat(4,minmax(0,1fr));gap:14px 10px;grid-auto-rows:1fr}
+.grid.cards .cd{height:calc(84px + var(--e,0px));min-height:0}
+/* cartão: segurar não seleciona texto nem abre o menu do iOS */
+/* tamanhos de antes do globo; --e só acerta uns poucos pixels para nenhuma linha ficar cortada na barra */
+.cd{
+  display:flex;
+  align-items:center;
+  gap:2px;
+  cursor:pointer;
+  min-width:0;
+  -webkit-user-select:none;
+  user-select:none;
+  -webkit-touch-callout:none;
+}
+/* cartões: o texto termina antes da capa ficar forte */
+.cd .tx{
+  flex:1;
+  min-width:0;
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  position:relative;
+  z-index:1;
+  padding-right:20px;
+}
+.cd .nm{
+  font-size:13.5px;
+  letter-spacing:-.1px;
+  line-height:1.25;
+  display:-webkit-box;
+  -webkit-box-orient:vertical;
+  overflow:hidden;
+  overflow-wrap:anywhere;
+}
+.cd .nm.sm{font-size:12px;letter-spacing:-.2px}
+.cd .mu{
+  font-size:12px;
+  line-height:1.3;
+  margin-top:2px;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+.cd:has(.mu) .nm{-webkit-line-clamp:2}
+.cd:active{transform:scale(.97);opacity:1}
+.cd>.cv:not(.has){visibility:hidden}
+.cd .dots:hover{background:none}
+
+/* ===================== Páginas de artista, álbum e música ===================== */
+.hero>.dots:hover{background:#141414cc}
+
+/* ===================== Capas, cartões e grades ===================== */
+.lr.art .cv{border-radius:50%}
+.alb div.t{
+  font-size:13px;
+  line-height:1.3;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  color:var(--tx);
+  font-weight:600;
+}
+/* nome do álbum com o ⋮ logo ao lado; um pouco mais de espaço entre a capa e o nome */
+.alb .tl{
+  display:flex;
+  gap:2px;
+  min-width:0;
+  align-items:flex-start;
+  margin-top:6px;
+  position:relative;
+  padding-right:16px;
+}
+.alb .tl .dots{
+  flex:none;
+  line-height:1;
+  position:absolute;
+  top:-7px;
+  right:-7px;
+  padding:7px 8px;
+  font-size:15px;
+}
+.alb div.t.mu{font-size:12px;margin-top:0;color:var(--mu);font-weight:400}
+.alb.art .cv{border-radius:50%;margin:0 auto}
+.alb.art .tl{justify-content:center;padding:0 12px;text-align:center}
+.alb.art>.t.mu{text-align:center}
+.alb>div.t.mu{font-size:11px;line-height:1.3;margin-top:1px}
+.alb:active{transform:scale(.97);opacity:1}
+/* sem capa: cinza do próprio app, com textura de lixa */
+.cv{
+  aspect-ratio:1;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-size:34px;
+  font-weight:700;
+  background-size:cover;
+  background-position:center;
+  position:relative;
+  overflow:hidden;
+}
+.cv>img{
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  object-fit:cover;
+  display:block;
+}
+
+/* ===================== Páginas de artista, álbum e música ===================== */
+.bd>img{
+  position:absolute;
+  left:-10%;
+  top:-20%;
+  width:120%;
+  height:140%;
+  object-fit:cover;
+  filter:blur(26px);
+  opacity:.6;
+}
+
+/* ===================== Capas, cartões e grades ===================== */
+.cv:not(.has){background-image:var(--grip)}
+.cv.has>span{visibility:hidden}
+.bt .cv{font-size:18px;border-radius:6px}
+
+/* ===================== Estatísticas ===================== */
+.dur .un{font-family:var(--mono);font-size:10px;color:var(--mu)}
+
+/* ===================== Páginas de artista, álbum e música ===================== */
+.hero>.cv{position:relative;z-index:1;border-radius:var(--rc);box-shadow:0 8px 24px #0008}
+
+/* ===================== Capas, cartões e grades ===================== */
+.cd .nm{color:var(--tx);font-weight:600;-webkit-line-clamp:3!important}
+/* capa pequena: nome em até 2 linhas, artista em 1, ⋮ no canto direito do nome */
+.alb .cv{border-radius:var(--rc)}
+/* capinha pequena nos cartões da aba Músicas */
+.cd>.cv{
+  position:absolute;
+  right:0;
+  top:0;
+  width:84px;
+  margin:0;
+  border-radius:0;
+  opacity:.75;
+  -webkit-mask-image:linear-gradient(to right,#0000 10%,#0003 40%,#000 90%);
+  mask-image:linear-gradient(to right,#0000 10%,#0003 40%,#000 90%);
+  height:100%;
+}
+/* capa que ainda não carregou fica apagada */
+.bt .cv:not(.has){opacity:.35}
+/* capas e fotos só quando ligadas em Opções */
+.nocv .cv:not([data-cv^="@"]),.noart .cv[data-cv^="@"]{display:none!important}
+.nocv .cd:not([data-art]) .tx,.noart .cd[data-art] .tx{padding-right:0}
+.sb:has(>.grid){border-top:0}
+.sb .grid{padding:0 0 4px}
+.sb .ol+.grid{padding-top:4px}
+.sb.fill .grid>*{scroll-snap-align:start}
+.sb.fill .ol+.grid>:nth-child(-n+4){scroll-snap-align:none}
+@media (min-width:601px){
+  .sb.fill .ol+.grid>:nth-child(-n+6){scroll-snap-align:none}
+}
+/* "Ver mais" ocupa uma fileira certinha */
+.sb.fill .grid{padding-bottom:0}
+/* Artistas, Álbuns e Músicas: cartão baixinho, com a foto do mesmo tamanho dele */
+.sb .grid.cards{gap:6px}
+.sb .grid.cards .cd{height:calc(46px + var(--e,0px));min-height:0;padding:0 0 0 12px;border-radius:10px}
+.sb .cd>.cv{width:calc(46px + var(--e,0px));height:100%}
+
+/* ===================== Avisos, menu, perguntas e tela de código ===================== */
+.ctx .ch2 .cv{flex:none;width:48px;font-size:17px;border-radius:7px}
+
+/* ===================== Capas, cartões e grades ===================== */
+.sb .cd .tx{padding-right:6px}
+.sb .alb .tl .t{-webkit-box-orient:vertical;letter-spacing:-.1px;flex:1}
+/* nomes: a letra é escolhida em fitNames; .nfm = medindo, .nfd = pronto */
+.sb .cd .nm{-webkit-box-orient:vertical;letter-spacing:-.1px}
+/* quadradinhos: o nome usa a largura toda da coluna e o ⋮ fica ao lado da capa; toda fileira com a mesma altura */
+.sb .alb .tl{position:static;padding:0;margin-top:6px}
+.sb .alb .tl .dots{top:-6px;right:-6px}
+.sb .alb.art .tl{padding:0}
+.sb .alb.art .tl .t{text-align:center}
+.nfm{display:block!important;overflow:visible!important;overflow-wrap:normal!important;white-space:normal!important}
+.nfd{
+  display:-webkit-box!important;
+  -webkit-box-orient:vertical;
+  overflow:hidden!important;
+  overflow-wrap:break-word!important;
+  white-space:normal!important;
+}
+#sres .grid.cards,#res .grid.cards,#alist .grid.cards{gap:8px}
+/* cartões sem os pontinhos: o menu abre segurando o dedo (ou com o botão direito). O botão ⋮ continua lá, invisível, para o teclado e o VoiceOver */
+#main .cd .dots{
+  position:absolute;
+  right:0;
+  top:0;
+  height:100%;
+  opacity:0;
+  pointer-events:none;
+}
+#main .cd .dots:focus-visible{opacity:1}
+#main .sb .cd .tx,#main .cd .tx{padding-right:44px}
+#main :is(.cd,.alb,.lr,.row.op){-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+/* realce só na cor: mudar o tamanho mexe na parada da rolagem e a lista dá um pulinho */
+#main .cd:active,#main .alb:active{transform:none}
+#main .hold,#main .held{background-color:#262626;transition:background-color .3s}
+
+/* ===================== Barra de baixo ===================== */
+/* a barra dentro de Buscar: casinha redonda + campo de busca em vidro */
+#bar .bm{
+  min-width:0;
+  display:grid;
+  grid-template-columns:repeat(5,minmax(0,1fr));
+  flex:0 1 440px;
+  transition:opacity .2s,transform .34s cubic-bezier(.3,1.1,.4,1);
+}
+#bar .bq{
+  position:absolute;
+  top:0;
+  left:50%;
+  width:min(440px,100% - 2*var(--m));
+  height:var(--barh);
+  transform:translateX(-50%);
+  display:flex;
+  justify-content:space-between;
+  pointer-events:none;
+  opacity:0;
+  transition:opacity .2s;
+}
+#bar .bs2{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  width:var(--barh);
+  padding:0 6px 0 16px;
+  overflow:hidden;
+  cursor:text;
+  color:#ededed;
+  transition:width .36s cubic-bezier(.3,1.1,.4,1);
+}
+
+/* ===================== Avisos, menu, perguntas e tela de código ===================== */
+/* menu de um item: fundo desfocado, cartão pequeno com a capa e as opções embaixo, tudo no centro e na mesma largura */
+#pop.ctx{
+  inset:0;
+  z-index:30;
+  min-width:0;
+  padding:24px;
+  border:0;
+  border-radius:0;
+  background:#000000a6;
+  box-shadow:none;
+  -webkit-backdrop-filter:blur(18px);
+  backdrop-filter:blur(18px);
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:8px;
+  touch-action:none;
+  -webkit-user-select:none;
+  user-select:none;
+}
+
+/* ===================== Folhas que sobem de baixo: banner e listas ===================== */
+#lsh .bx{
+  width:100%;
+  max-width:720px;
+  margin:0 auto;
+  max-height:92vh;
+  max-height:92dvh;
+  display:flex;
+  flex-direction:column;
+  background:#141414;
+  border-radius:20px 20px 0 0;
+  padding:16px 16px max(16px,env(safe-area-inset-bottom));
+  box-shadow:0 -8px 32px #000c;
+}
+#lsh .bk{background:none;border:0;padding:0;min-width:0;text-align:left}
+#lsh .lw{
+  display:flex;
+  align-items:center;
+  gap:12px;
+  width:100%;
+  min-height:58px;
+  padding:0;
+  border:0;
+  border-radius:0;
+  background:none;
+  text-align:left;
+  color:var(--tx);
+}
+
+/* ===================== Globo do Início ===================== */
+#pvt .n{
+  font-size:15px;
+  line-height:20px;
+  font-weight:600;
+  color:#e2e2e2;
+  letter-spacing:-.1px;
+  white-space:normal;
+  display:-webkit-box;
+  -webkit-line-clamp:2;
+  -webkit-box-orient:vertical;
+  overflow-wrap:anywhere;
+}
+#pvt .a{color:#a6a6a6}
+#pvt .s{margin-top:14px}
+
+/* ===================== Listas roláveis e linhas ===================== */
+.row.op{cursor:pointer;transition:transform .16s cubic-bezier(.2,.8,.2,1),background .16s,color .16s}
+.row.op:active{background:#1c1c1c}
+.row{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:10px;
+  padding:7px 0;
+  border-bottom:1px solid var(--ln);
+}
+/* ⋮ no mesmo lugar, com área de toque maior */
+.row.op>.dots{flex:none;width:36px;height:40px;padding:0;margin:0}
+
+/* ===================== Capas, cartões e grades ===================== */
+.sb .cd .dots{width:32px;font-size:17px;height:auto;align-self:stretch}
+
+/* ===================== Listas roláveis e linhas ===================== */
+.vbar{align-items:center;justify-content:space-between}
+.vbar>span{flex:1 1 auto;position:absolute;right:max(var(--m),env(safe-area-inset-right));top:-17px;line-height:12px}
+.vbar .srt:not(#x){
+  order:0;
+  flex:1;
+  width:auto;
+  min-width:0;
+  padding-left:16px;
+  border:0;
+}
+.vbar+.sb{margin-top:var(--g);border-top:0}
+/* modo lista: capa pequena, nome e artista, plays à direita */
+.sb .row.lr{
+  justify-content:flex-start;
+  gap:12px;
+  cursor:pointer;
+  min-height:0;
+  height:calc(58px + var(--e,0px));
+  padding:0;
+}
+/* resultados compridos ficam numa janelinha que rola por dentro, em vez de esticar a página */
+/* músicas, álbuns e artistas em linhas, sem caixa em volta */
+/* a lista só anda para cima e para baixo, nunca para o lado */
+.sb{max-height:470px;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;margin-top:10px}
+
+/* ===================== Estatísticas ===================== */
+.scrollx{overflow-x:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+.hbl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* ===================== Buscar e Listas ===================== */
+/* Listas */
+/* banner: a mesma imagem e o mesmo enquadramento no cartão, na página e na prévia. x e y (0 a 100) valem para qualquer altura */
+.lb{position:relative;overflow:hidden;border-radius:var(--r);background:#1c1c1c var(--grip)}
+
+/* ===================== Páginas de artista, álbum e música ===================== */
+/* páginas de artista, álbum e música */
+.bd{
+  position:absolute;
+  top:0;
+  left:0;
+  right:0;
+  overflow:hidden;
+  pointer-events:none;
+  z-index:0;
+  -webkit-mask-image:linear-gradient(#000,#000a 45%,#0000);
+  mask-image:linear-gradient(#000,#000a 45%,#0000);
+  height:180px;
+}
+
+/* ===================== Listas roláveis e linhas ===================== */
+.sb>.row:last-child,.sb>form.row:last-child{border-bottom:0}
+.sb>p:only-child,.sb>.mu:only-child{padding:12px 0}
+.sb .row>span:first-child>*{
+  flex:0 1 auto;
+  min-width:0;
+  text-overflow:ellipsis;
+  display:block;
+  white-space:normal;
+  overflow:visible;
+  overflow-wrap:anywhere;
+}
+/* cada linha numa linha só (nome cortado com …): altura igual, a janelinha nunca corta um item no meio */
+/* número, nome e artista sempre na mesma linha; nome grande é cortado com … (nunca desce para baixo do número) */
+/* nome da música inteiro (quebra linha se precisar) e o artista na linha de baixo. Antes os dois dividiam a mesma linha:
+   bastava faltar menos de 1 pixel para o nome virar "Og…" */
+.sb .row>span:first-child{
+  text-overflow:ellipsis;
+  align-items:baseline;
+  gap:6px;
+  display:block;
+  flex:1;
+  min-width:0;
+  white-space:normal;
+  overflow:visible;
+}
+/* quando falta espaço, o artista encolhe primeiro e o nome da música aparece inteiro */
+.sb .row>span:first-child>.mu{flex-shrink:50!important}
+.sb .row>span:first-child>.lk{display:block}
+.row>span.st .mu .lk{display:inline;white-space:normal}
+.sb>p:last-child{margin:10px 0}
+
+/* ===================== Quadros ===================== */
+.sx+p.mu{margin:10px 0 0;font-size:13px}
+
+/* ===================== Opções ===================== */
+.opx summary .mu{margin-left:auto;margin-right:8px;font-weight:400}
+
+/* ===================== Páginas de artista, álbum e música ===================== */
+.tabs button.on{background:none;color:var(--tx);font-weight:700}
+
+/* ===================== Listas roláveis e linhas ===================== */
+.sb>.ol:first-child{margin-top:10px}
+/* lista que fecha a tela: vai até a barra e para sempre numa linha inteira. --e é a sobra dividida entre as linhas */
+.sb.fill{overflow-y:auto;scroll-snap-type:y mandatory;padding-bottom:0}
+.sb.fill .row{scroll-snap-align:start}
+/* título (Singles, Participações) para junto com a primeira fileira dele, nunca escondido em cima */
+.sb.fill .ol{scroll-snap-align:start}
+.sb.fill:has(>.ol){padding-bottom:var(--pb,0px)}
+/* parou de rolar: a fileira que não coube inteira some, em vez de aparecer pela metade */
+.sb .ol{transition:opacity .14s,transform .16s cubic-bezier(.2,.8,.2,1)}
+.sb.fill>p:last-child{scroll-snap-align:end;margin:0;height:var(--p,64px);display:flex;align-items:center}
+.sb .lr .tx>span:first-child{-webkit-box-orient:vertical;letter-spacing:-.1px}
+.sb .row.op{padding-top:calc(7px + var(--e,0px)/2);padding-bottom:calc(7px + var(--e,0px)/2)}
+.lr .tx{flex:1;min-width:0;display:flex;flex-direction:column}
+.lr .tx>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row>span.st{display:block;flex:1;min-width:0;white-space:normal;overflow:visible}
+.row>span.st>*{display:block;white-space:normal;overflow:visible;overflow-wrap:anywhere}
+
+/* ===================== Buscar e Listas ===================== */
+.lb .ln b{
+  display:-webkit-box;
+  -webkit-line-clamp:2;
+  -webkit-box-orient:vertical;
+  overflow:hidden;
+  font-family:var(--disp);
+  font-size:19px;
+  line-height:1.15;
+  font-weight:700;
+  overflow-wrap:anywhere;
+}
+
+/* ===================== Listas roláveis e linhas ===================== */
+.lr .tx>.mu{font-size:12px}
+
+/* ===================== Capas, cartões e grades ===================== */
+.alb .tl .t{
+  flex:0 1 auto;
+  min-width:0;
+  font-size:11.5px;
+  line-height:1.25;
+  white-space:normal;
+  overflow-wrap:anywhere;
+  display:-webkit-box;
+  -webkit-line-clamp:2;
+  -webkit-box-orient:vertical;
+}
+
+/* ===================== Avisos, menu, perguntas e tela de código ===================== */
+.ctx .ch2 .tx>*{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* ===================== Buscar e Listas ===================== */
+.nocv .bd.lbd{display:none}
+
+/* ===================== Capas, cartões e grades ===================== */
+.sb .cd .mu{font-size:11px;line-height:1.2;margin-top:1px}
+
+/* ===================== Listas roláveis e linhas ===================== */
+.lr .dots{flex:none}
+.lr .tx>span:first-child{white-space:normal;overflow:visible;overflow-wrap:anywhere}
+.lr{transition:transform .16s cubic-bezier(.2,.8,.2,1),background .16s,color .16s}
+.row{transition:opacity .14s,transform .16s cubic-bezier(.2,.8,.2,1)}
+.cnt{margin:14px 0 0}
+
+/* ===================== Estatísticas ===================== */
+.ctip{min-height:20px;font-size:13px;margin:6px 0 12px;font-variant-numeric:tabular-nums}
+
+/* ===================== Botões e campos ===================== */
+.btn{min-height:48px;border-radius:var(--r)}
+
+/* ===================== Listas roláveis e linhas ===================== */
+.cnt .mu{font:11px var(--mono);color:var(--mu);text-transform:uppercase}
+.lr .np{flex:none;white-space:nowrap;font:12px var(--mono);color:var(--mu)}
+
+/* ===================== Base da página ===================== */
+/* topo de cada tela: só o título (as telas todas estão na barra de baixo) */
+.top .tt{margin:0;font:700 26px/1.1 var(--disp);letter-spacing:-.5px;color:var(--tx)}
+
+/* ===================== Botões e campos ===================== */
+/* Gráficos e Relatório */
+.seg.seg2{
+  flex:1;
+  min-width:180px;
+  display:grid;
+  gap:8px;
+  margin-top:12px;
+  background:none!important;
+  border-radius:0;
+  padding:0;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+}
+
+/* ===================== Avisos, menu, perguntas e tela de código ===================== */
+.ctx .cm{
+  width:272px;
+  background:#1c1c1c;
+  border-radius:16px;
+  overflow:hidden;
+  flex:0 1 auto;
+  min-height:0;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  touch-action:pan-y;
+}
+
+/* ===================== Buscar e Listas ===================== */
+.lb .ln{
+  position:absolute;
+  z-index:1;
+  left:14px;
+  right:14px;
+  bottom:12px;
+  color:#f2f2f2;
+  pointer-events:none;
+}
+
+/* ===================== Opções ===================== */
+.opt .ot{font-weight:600;font-size:16px;white-space:nowrap}
+.opt .mu{font-size:13px;margin-top:3px}
+
+/* ===================== Estatísticas ===================== */
+.gbig .mu{font-size:12px}
+
+/* ===================== Opções ===================== */
+.opt .srt{width:auto!important;flex:0 1 auto;order:0!important;min-width:0}
+
+/* ===================== Páginas de artista, álbum e música ===================== */
+.hero>.dots{
+  position:absolute;
+  z-index:2;
+  top:calc(env(safe-area-inset-top) + 14px);
+  right:var(--side);
+  width:36px;
+  height:36px;
+  padding:0;
+  border-radius:50%;
+  color:var(--tx);
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  background:#141414cc;
+}
+
+/* ===================== Buscar e Listas ===================== */
+.hub-card:hover{background:#222}
+
+/* ===================== Páginas de artista, álbum e música ===================== */
+.hero .ht{position:relative;z-index:1;min-width:0;flex:1;width:auto}
+
+/* ===================== Capas, cartões e grades ===================== */
+.cd>.cv{flex:none;font-size:13px}
+.alb .cv{width:calc(46px + min(0px,var(--e,0px)));font-size:16px}
+
+/* ===================== Páginas de artista, álbum e música ===================== */
+.hero>.cv{width:60px;font-size:22px}
+
+/* ===================== Capas, cartões e grades ===================== */
+.lr .cv{flex:none;width:36px;font-size:14px;border-radius:5px}
+
+/* ===================== Listas roláveis e linhas ===================== */
+/* ⋮ sempre na mesma coluna: centro a 18 px da borda direita */
+.row .dots{flex:none;width:36px;height:40px;padding:0;margin:0}
+
+/* ===================== Capas, cartões e grades ===================== */
+.cd .dots{
+  flex:none;
+  align-self:center;
+  position:relative;
+  z-index:1;
+  width:36px;
+  padding:0;
+  color:var(--tx);
+  text-shadow:0 0 6px #000,0 0 2px #000;
+  height:100%;
+}
+
+/* ===================== Buscar e Listas ===================== */
+.lb .dots{
+  position:absolute;
+  z-index:2;
+  top:10px;
+  right:10px;
+  width:36px;
+  height:36px;
+  padding:0;
+  border-radius:50%;
+  background:#141414b8;
+  color:var(--tx);
+  display:flex;
+  align-items:center;
+  justify-content:center;
+}
+
+/* ===================== Listas roláveis e linhas ===================== */
+.vbar .srt{
+  order:0;
+  flex:1;
+  width:auto;
+  min-width:0;
+  padding-left:16px;
+  border:0;
+}
+.cnt select{font:400 16px "Helvetica Neue",Helvetica,Arial,sans-serif;text-transform:none}
+.cnt+.sb{margin-top:var(--g);border-top:0}
+
+/* ===================== Buscar e Listas ===================== */
+.stt+.sb{border-top:0;margin-top:0}
+
+/* ===================== Listas roláveis e linhas ===================== */
+.pos{display:inline-block;min-width:1.6em}
+
+/* ===================== Estatísticas ===================== */
+.bars{display:flex;align-items:flex-end;gap:3px;border-bottom:1px solid var(--ln)}
+.kpi{min-width:0;background:var(--card);border:1px solid var(--ln)}
+.kpi>*{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* ===================== Botões e campos ===================== */
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+/* Adicionar: campo com o nome em cima */
+.fm{display:flex;flex-direction:column;gap:14px}
+.lb2{display:grid;grid-template-columns:1fr 1fr;gap:var(--g)}
+
+/* ===================== Estatísticas ===================== */
+.rdates{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+.gbig{display:flex;flex-direction:column;gap:2px;margin-bottom:12px}
+.hb{display:grid;gap:10px;align-items:center;font-size:14px}
+.hbt{height:8px;background:#1f1f1f;border-radius:4px;overflow:hidden;display:none}
+/* quadro de escolha do período: linhas com o mesmo respiro */
+.rctl{display:flex;flex-direction:column;gap:var(--g)}
+
+/* ===================== Páginas de artista, álbum e música ===================== */
+/* abas dentro da página, com o traço que desliza */
+.tabs{position:relative;z-index:1;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));border-bottom:1px solid var(--ln)}
+
+/* ===================== Capas, cartões e grades ===================== */
+.grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px 10px}
+@media (min-width:700px){
+  .grid{grid-template-columns:repeat(auto-fill,minmax(96px,1fr))}
+}
+
+/* ===================== Listas roláveis e linhas ===================== */
+.row{border-bottom-color:var(--ln);min-height:52px;box-sizing:border-box}
+.sb{overflow-x:hidden}
+
+/* ===================== Outros ===================== */
+/* quadro dos mais ouvidos no Início */
+.mo{padding:10px}
+
+/* ===================== Botões e campos ===================== */
+.srt{min-height:44px;padding-left:18px;background:var(--card);border-radius:var(--r)}
+
+/* ===================== Estatísticas ===================== */
+.nano{border-top:1px solid var(--ln);margin-top:14px;padding-top:14px}
+
+/* ===================== Botões e campos ===================== */
+.drop{border-color:#3a3a3a;background:var(--card);border-radius:var(--r)}
+.vt{
+  flex:none;
+  gap:0;
+  background:var(--card);
+  border-radius:var(--r);
+  height:var(--ctl);
+  padding:4px;
+}
+/* botões de escolha lado a lado */
+.seg{
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:8px;
+  margin-top:12px;
+  background:none!important;
+  border-radius:0;
+  padding:0;
+}
+
+/* ===================== Base da página ===================== */
+.pt{margin:22px 0 0;font:700 26px/1 var(--disp);color:var(--tx);text-transform:uppercase;letter-spacing:-.5px}
+.ol{font:11px var(--mono);letter-spacing:2px;color:var(--ac);margin:20px 0 8px;text-transform:uppercase}
+
+/* ===================== Botões e campos ===================== */
+.sw{
+  width:56px;
+  height:32px;
+  flex:none;
+  border:0!important;
+  border-radius:999px;
+  padding:3px;
+  background:var(--ln)!important;
+  display:flex;
+}
+
+/* ===================== Estatísticas ===================== */
+.nums{gap:var(--g);margin-bottom:var(--g)}
+.kpi{
+  border-radius:var(--r);
+  border-color:transparent;
+  padding:12px 16px;
+  transition:opacity .14s,transform .16s cubic-bezier(.2,.8,.2,1);
+  align-content:center;
+}
+/* título e período: sempre uma linha cada, alinhados com os quadros */
+.rhd{margin:24px 0 12px;transition:opacity .14s,transform .16s cubic-bezier(.2,.8,.2,1)}
+.rnav{display:grid;grid-template-columns:var(--ctl) 1fr var(--ctl);gap:var(--g);margin-top:var(--g)}
+.hbv{text-align:right;font-variant-numeric:tabular-nums;font-size:13px}
+
+/* ===================== Quadros ===================== */
+/* números: cada um num quadro igual aos botões das abas (rótulo pequeno em cima, número embaixo) */
+.sx{margin:20px 0;display:grid;grid-template-columns:repeat(var(--n,4),minmax(0,1fr));gap:8px}
+@media (max-width:600px){
+  .sx{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+/* um canto só para tudo que é quadro ou controle */
+.card{background:var(--card);border-radius:var(--r);padding:16px;margin-bottom:var(--g)}
+
+/* ===================== Páginas de artista, álbum e música ===================== */
+/* fotos no tamanho do html original */
+.hero{display:flex;flex-direction:row;align-items:center;gap:16px;margin:14px 0 16px}
+.sh{position:relative;margin:8px 0 0;margin-top:24px}
+
+/* ===================== Capas, cartões e grades ===================== */
+.cd{
+  background:var(--card);
+  border:0;
+  border-radius:var(--r);
+  position:relative;
+  overflow:hidden;
+  padding:0 0 0 14px;
+  transition:opacity .14s,transform .16s cubic-bezier(.2,.8,.2,1);
+  height:calc(84px + var(--e,0px));
+  min-height:0;
+}
+
+/* ===================== Listas roláveis e linhas ===================== */
+.vbar{display:flex;flex-wrap:nowrap;gap:var(--g);margin-top:var(--g)}
+.sb{background:none;border-radius:0;padding:0;border-top:1px solid var(--ln)}
+
+/* ===================== Estatísticas ===================== */
+.chart{padding-bottom:14px}
+.hb{grid-template-columns:minmax(0,1fr) auto;padding:0;height:32px;border-top:1px solid var(--ln)}
+
+/* ===================== Opções ===================== */
+/* Opções cabe inteira na janela do Mac */
+.opt{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:16px;
+  border-bottom:1px solid var(--ln);
+  padding:12px 0;
+}
+
+/* ===================== Páginas de artista, álbum e música ===================== */
+.solo{margin-top:0;border-top:0}
+
+/* ===================== Capas, cartões e grades ===================== */
+.alb{
+  cursor:pointer;
+  position:relative;
+  overflow-x:clip;
+  transition:opacity .14s,transform .16s cubic-bezier(.2,.8,.2,1);
+  padding-bottom:max(0px,var(--e,0px));
+}
+
+/* ===================== Listas roláveis e linhas ===================== */
+.pos{font-family:var(--disp)!important;font-weight:700!important;color:var(--tx)}
+.cnt{font:11px var(--mono);color:var(--mu);text-transform:uppercase}
+
+/* ===================== Estatísticas ===================== */
+.ctip{color:var(--ac)}
+
+/* ===================== Base da página ===================== */
+.end{
+  font:11px var(--mono);
+  letter-spacing:2px;
+  color:var(--mu);
+  text-transform:uppercase;
+  transition:opacity .2s;
+  padding-top:16px;
+  padding-bottom:calc(var(--barh) + var(--barb) + 28px);
+}
+
+/* ===================== Botões e campos ===================== */
+.lnew{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:8px;
+  width:100%;
+  height:var(--ctl);
+  border:0;
+  border-radius:var(--r);
+  background:var(--card);
+  color:var(--tx);
+  font-weight:600;
+}
+.hbk{
+  text-transform:uppercase;
+  font-size:12px;
+  display:flex;
+  align-items:center;
+  height:36px;
+  padding:0 14px;
+  border:0;
+  border-radius:999px;
+  background:#141414cc;
+  color:var(--tx);
+  margin-bottom:14px;
+}
+
+/* ===================== Capas, cartões e grades ===================== */
+.cv{background-color:#1f1f1f!important;color:var(--mu);border-radius:var(--rc)}
+
+/* ===================== Buscar e Listas ===================== */
+.hub-card{
+  position:relative;
+  overflow:hidden;
+  height:calc(104px + var(--e,0px));
+  padding:0;
+  border:0;
+  border-radius:16px;
+  background:#1b1b1b;
+  color:#e6e6e6;
+  text-align:left;
+  box-shadow:inset 0 0 0 .5px #ffffff2e;
+}
+.lcs{container-type:inline-size;margin-top:var(--g);border-top:0}
+.ldesc{
+  position:relative;
+  z-index:1;
+  margin:12px 0;
+  font-size:14px;
+  line-height:1.45;
+  color:#a8a8a8;
+  white-space:pre-line;
+  overflow-wrap:anywhere;
+}
+
+/* ===================== Outros ===================== */
+/* Músicas, Álbuns e Artistas: 20 px de respiro em cima da lista e o mesmo embaixo, até a barra (ver AIR em fitBoxes) */
+#sres,#res,#alist{margin-top:20px}
+
+/* ===================== Toque e teclado: a mesma resposta em tudo ===================== */
+:is(.go,.lnew,.dots,.hbk,.lk,[data-back],[data-more],.tabs button,.vt button,.seg button,.chips button,.rnav button,.two button,.card button):active{opacity:.7}
+.cd:active,.lr:active{background:#1c1c1c}
+:is(button,select,summary,a):focus-visible,.drop:has(:focus-visible){outline:2px solid #979797;outline-offset:2px}
+/* dentro de lista que rola ou de abas coladas, o contorno vai por dentro para não ser cortado */
+:is(.sb,.tabs,.vt,.opx) :is(button,summary):focus-visible{outline-offset:-2px}
+[data-more]{border-radius:var(--r)}
+@media (max-width:360px){
+  .lnew{font-size:14px;padding:0 4px}
+}
+/* estados vazios */
+.card.vz p{margin:6px 0 0;font-size:14px;overflow-wrap:anywhere}
+.card.vz>b{overflow-wrap:anywhere}
+.card.vz .go{margin-top:14px;max-width:100%}
+
+/* ===================== Menos movimento ===================== */
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{transition:none!important}
+}
+
+/* ===================== Animações ===================== */
+@keyframes sh{20%,60%{transform:translateX(-10px)}40%,80%{transform:translateX(10px)}}
+@keyframes msgin{from{opacity:0;transform:translate(-50%,8px)}}
+@keyframes msgout{to{opacity:0;transform:translate(-50%,8px)}}
+/* painel Sincronizar: o estado se lê pelo texto e pelo sinal, não só pela cor */
+#syncbox .sy-s{display:flex;align-items:center;gap:8px;margin:12px 0 4px;font-size:17px;font-weight:600}
+#syncbox .sy-i{flex:none;width:22px;height:22px;border:1.5px solid currentColor;border-radius:50%;display:grid;place-items:center;font-size:13px;line-height:1}
+#syncbox .sy-m{margin:0 0 8px}
+#syncbox .sy-m:empty{display:none}
+.card .sy-h{margin:18px 0 4px;font-size:14px}
+#syncbox .two{margin-top:12px}

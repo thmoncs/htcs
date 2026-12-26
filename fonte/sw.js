@@ -15,11 +15,14 @@ self.addEventListener('install',e=>e.waitUntil((async()=>{
     await Promise.all(EXTRAS.map(p=>c.add(url(p)).catch(()=>{}))); // ícones: se faltarem, o app abre igual
   }catch(x){await caches.delete(CACHE);throw x}
 })()));
-// apaga só as versões antigas deste app (musicboxd-v3 é o cache de antes dos módulos)
-self.addEventListener('activate',e=>e.waitUntil((async()=>{for(const k of await caches.keys())if((k.startsWith('htcs-v-')&&k!==CACHE)||k==='musicboxd-v3')await caches.delete(k);await clients.claim()})()));
+// uma aba ainda aberta pode pedir depois um arquivo da versão dela: ficam os caches das 2 anteriores mais recentes, os outros deste app saem (musicboxd-v3 é o de antes dos módulos)
+self.addEventListener('activate',e=>e.waitUntil((async()=>{
+  const ks=await caches.keys(),old=ks.filter(k=>k.startsWith('htcs-v-')&&k!==CACHE).slice(0,-2); // keys() vem na ordem de criação
+  for(const k of [...old,'musicboxd-v3'])await caches.delete(k);await clients.claim()})()));
 self.addEventListener('message',e=>{if(e.data==='assumir')skipWaiting()});
 self.addEventListener('fetch',e=>{
   const q=e.request,u=new URL(q.url);if(q.method!=='GET'||!q.url.startsWith(registration.scope))return; // nuvem, capas e buscas vão direto à rede
   const home=q.mode==='navigate'&&[url(''),url('index.html')].includes(u.origin+u.pathname);
-  e.respondWith((async()=>{const c=await caches.open(CACHE);return await c.match(home?url('index.html'):q)||fetch(q)})());
+  const v=u.pathname.match(/\/(v-[0-9a-f]{10})\//)?.[1]||VERSAO; // arquivo de versão só sai do cache dela; o resto, do atual
+  e.respondWith((async()=>await caches.match(home?url('index.html'):q,{cacheName:'htcs-'+(home?VERSAO:v)})||fetch(q))());
 });
