@@ -125,7 +125,7 @@ export function initMenu(){
    document.addEventListener('contextmenu',e=>{const el=e.target.closest?.(SEL);if(!el||!el.querySelector('[data-menu]'))return;e.preventDefault();if(!$('#pop')){off();open(el)}});}
   addEventListener('keydown',e=>{
     if($('#ask'))return;
-    if($('#lock')){if(/^[0-9]$/.test(e.key)){e.preventDefault();pinKey(e.key)}else if(e.key==='Backspace'){e.preventDefault();pinKey('del')}return}
+    if($('#lock')){if(e.target.closest?.('input')||e.metaKey||e.ctrlKey||e.altKey)return;if(/^[0-9]$/.test(e.key)){e.preventDefault();pinKey(e.key)}else if(e.key==='Backspace'){e.preventDefault();pinKey('del')}return}
     if(e.key==='Escape'){closeMenu();if(BN){banShow(BN.old);banClose()}}});
   addEventListener('scroll',menuGone,{passive:true});
   addEventListener('resize',menuGone);

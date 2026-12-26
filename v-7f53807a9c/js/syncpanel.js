@@ -1,5 +1,5 @@
 // Painel "Sincronizar" das Opções: estado, última vez, o que falta enviar, aparelhos e erros
-import {rest, sess} from './auth.js';
+import {canLink, myLink, rest, sess} from './auth.js';
 import {sbOn} from './config.js';
 import {pend, unsent} from './plays.js';
 import {S, state} from './state.js';
@@ -87,19 +87,20 @@ export function drawSync(){
   if(shape!=='on'){
     if(t0)t0.textContent='';box.dataset.f=shape;
     box.innerHTML=HEAD+(shape==='cfg'?'<p class="mu">Falta colocar o endereço e a chave do Supabase no começo do código (SB_URL e SB_KEY).</p>':
-      `<p class="mu">Digite seu código para sincronizar.</p><div class="two"><button data-lock>Digitar código</button></div>${sState?`<p role="status">${esc(sState)}</p>`:''}`);
+      `<p class="mu">Entre com seu e-mail para sincronizar.</p><div class="two"><button data-lock>Entrar</button></div>${sState?`<p role="status">${esc(sState)}</p>`:''}`);
     return;
   }
   const open=isOpen(),n=open?waiting():0,[s,more,ic]=status(n),em=lastSync||mine(OK)?.em;
   if(t0){const x=s==='Sincronizado'?hm(lastSync):s.toLowerCase();if(t0.textContent!==x)t0.textContent=x}
   if(box.dataset.f!=='on'){box.dataset.f='on';
-    box.innerHTML=HEAD+`<p class="mu">O mesmo código em todos os aparelhos mostra o mesmo diário.</p>
+    box.innerHTML=HEAD+`<p class="mu">O mesmo e-mail em todos os aparelhos mostra o mesmo diário.</p>
     <p class="sy-s" role="status"></p><p class="mu sy-m"></p>
     <div class="row"><span class="st">Última sincronização<span class="mu sy-u"></span></span></div>
     <div class="row"><span class="st">Alterações<span class="mu sy-n"></span></span></div>
     <div class="two"><button data-syncnow>Sincronizar agora</button><button data-lock>Bloquear</button></div>
     <h3 class="sy-h" aria-level="2">Aparelhos conectados</h3><div class="sy-d"></div>
     <div class="sy-e"></div>
+    ${canLink()?'<h3 class="sy-h" aria-level="2">Aba anônima</h3><p class="mu">Salve um favorito com a sua conta: abrindo por ele, só pede os 6 números. Ele leva o seu e-mail, então não mande para outras pessoas.</p><p><button data-meulink>Criar favorito</button></p>':''}
     <p style="margin-bottom:0"><button class="lk mu" data-logout>Sair deste aparelho</button></p>`}
   put('.sy-s',`<span class="sy-i" aria-hidden="true">${ic}</span>${esc(s)}`);put('.sy-m',esc(more));
   if(!open)return; // fechado: não conta nem busca nada
@@ -111,6 +112,7 @@ export function drawSync(){
   readDevs();
 }
 export function initSyncPanel(){
+  document.addEventListener('click',e=>{if(e.target.closest('[data-meulink]'))myLink()});
   addEventListener('online',drawSync);addEventListener('offline',drawSync);
   document.addEventListener('toggle',e=>{if(e.target.dataset?.sec==='osyn'&&e.target.open)drawSync()},true);
   setInterval(()=>{if(!document.hidden&&isOpen())drawSync()},30000);

@@ -85,6 +85,6 @@ export async function importBackup(file){
 const migHTML=()=>{const m=migInfo();return m?.antes?`<p class="mu">Banco novo em uso desde ${new Date(m.em).toLocaleDateString('pt-BR')}: ${num(m.iguais)} de ${num(m.antes)} reproduções conferidas na mudança.</p><p style="margin-bottom:0"><button class="lk mu" data-oldcopy>Baixar a cópia de antes da mudança</button></p>`:''};
 
 export const backupHTML=()=>`<div class="card"><h2 style="margin-top:0">Backup</h2>
-  <p class="mu">Com o código, seus dados já ficam na nuvem. O backup é uma cópia extra. Restaurar <b>junta</b> o arquivo ao diário atual: não apaga nem substitui tudo.</p>
+  <p class="mu">Com a sua conta, os dados já ficam na nuvem. O backup é uma cópia extra. Restaurar <b>junta</b> o arquivo ao diário atual: não apaga nem substitui tudo.</p>
   <div class="two"><button data-backup><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Baixar</button><label class="btn"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V9M7 14l5-5 5 5M5 4h14"/></svg>Restaurar<input type="file" id="restore" class="vh" accept=".json"></label></div>${copiesHTML()}${migHTML()}</div>
 `;
