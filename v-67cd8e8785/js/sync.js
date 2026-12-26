@@ -82,9 +82,9 @@ export async function sync(force){
     if(rows.length)await keep();
     // 2) recebe o que mudou nos outros aparelhos
     const changed=new Set(unsaved),from=overlap(state.shadow.pull),PAGE=1000;let max=state.shadow.pull,got=0,news=0;
-    const url='kv?select=store,k,v,deleted,updated_at&store=not.in.(snap,mz,countries)&order=updated_at.asc,store.asc,k.asc'+(from?'&updated_at=gte.'+encodeURIComponent(from):'');
-    const page=async(off,count)=>{
-      const r=await rest(url,{headers:{Range:`${off}-${off+PAGE-1}`,'Range-Unit':'items',...(count?{Prefer:'count=exact'}:{})}});
+    const url='kv?select=store,k,v,deleted,updated_at&store=not.in.(snap,mz,countries)&order=updated_at.asc,store.asc,k.asc',since=t=>t?'&updated_at=gte.'+encodeURIComponent(t):'';
+    const page=async(off,count,q=since(from))=>{
+      const r=await rest(url+q,{headers:{Range:`${off}-${off+PAGE-1}`,'Range-Unit':'items',...(count?{Prefer:'count=exact'}:{})}});
       return {list:await r.json(),total:parseInt((r.headers.get('Content-Range')||'').split('/')[1])};
     };
     const apply=list=>{
@@ -100,19 +100,32 @@ export async function sync(force){
       }
       got+=list.length;
     };
+    // Outro aparelho pode gravar durante a leitura: a linha mexida vai para o fim e as outras andam uma casa. Por isso cada pedaço
+    // começa na última linha do anterior; se dois vizinhos não têm nenhuma linha em comum, o intervalo entre eles é lido de novo
+    const STEP=PAGE-1,id=x=>x.updated_at+'|'+x.store+'|'+x.k,touch=(a,b)=>{const s=new Set(a.map(id));return b.some(x=>s.has(id(x)))};
+    const serial=async(prev,off,q)=>{ // um pedaço por vez; se a lista andou, volta um pouco
+      for(;;){const {list}=await page(off,false,q);
+        if(prev&&off&&!touch(prev,list)){off=Math.max(0,off-200);continue}
+        apply(list);if(list.length<PAGE)return;prev=list;off+=STEP;if(!q)sSet(`Recebendo da nuvem… ${num(got)} itens`)}
+    };
     const first=await page(0,true);apply(first.list);
     if(first.list.length===PAGE){
       if(Number.isFinite(first.total)){
-        const offs=[];for(let o=PAGE;o<first.total;o+=PAGE)offs.push(o);
+        const offs=[],L=[first.list];for(let o=STEP;o+1<first.total;o+=STEP)offs.push(o);
+        // o que mudar depois deste ponto fica para a próxima leitura: um pedaço já lido pode ter ficado velho
+        const top=(await page(first.total-1)).list[0]?.updated_at;
         let oi=0;
         await Promise.all(Array.from({length:Math.min(6,offs.length)},async()=>{
-          while(oi<offs.length){apply((await page(offs[oi++])).list);sSet(`Recebendo da nuvem… ${num(got)} de ${num(first.total)} itens`)}
+          while(oi<offs.length){const i=oi++,{list}=await page(offs[i]);L[i+1]=list;apply(list);sSet(`Recebendo da nuvem… ${num(Math.min(got,first.total))} de ${num(first.total)} itens`)}
         }));
-      }else{ // o servidor não disse o total: segue um pedaço por vez
-        for(let off=PAGE,list=first.list;list.length===PAGE;off+=PAGE){list=(await page(off)).list;apply(list);sSet(`Recebendo da nuvem… ${num(got)} itens`)}
-      }
+        const G=L.filter(l=>l.length);
+        for(let i=1;i<G.length;i++){const a=G[i-1],b=G[i];if(touch(a,b))continue;
+          const [x,y]=[a.at(-1).updated_at,b.at(-1).updated_at].sort(),[,z]=[a[0].updated_at,b[0].updated_at].sort(),lo=x<z?x:z,hi=x<z?z:x;
+          await serial(null,0,since(lo)+'&updated_at=lte.'+encodeURIComponent(hi))}
+        if(top&&max>top){max=top;syncAgain=true}
+      }else await serial(first.list,STEP); // o servidor não disse o total
     }
-    if(!state.shadow.ls){const g0=got;apply(await (await rest('kv?select=store,k,v,deleted,updated_at&store=eq.lists')).json());got=g0;state.shadow.ls=1} // 1ª vez com listas neste aparelho
+    if(!state.shadow.ls){const g0=got,m0=max;apply(await (await rest('kv?select=store,k,v,deleted,updated_at&store=eq.lists')).json());got=g0;max=m0;state.shadow.ls=1} // 1ª vez com listas neste aparelho
     if(max!==state.shadow.pull)movedAt=Date.now();
     state.shadow.pull=max;await keep();snCh+=rows.length+news;
     if(changed.size){if(Date.now()-cold<19000)await saveLocal(...changed);softRender()}

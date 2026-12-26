@@ -34,10 +34,12 @@ async function give(name,data){
   try{
     const {blob,n}=await build(data);
     if(!await check(blob))throw new Error('o arquivo criado não passou na conferência');
-    if(name.startsWith('backup'))fileSaved();
     const said=`Backup conferido: ${num(n.plays)} ${n.plays===1?'reprodução':'reproduções'}.`;msg(said);
     // o iPhone só abre o menu de salvar logo depois de um toque; se demorou, pede outro
-    if(!await saveFile(name,blob)){msg(said);$('#msg').insertAdjacentHTML('beforeend','<button type="button" data-savebk>Salvar arquivo</button>');$('[data-savebk]').onclick=()=>saveFile(name,blob)}
+    // a data do backup só vale se o arquivo foi mesmo salvo
+    const put=async()=>{const r=await saveFile(name,blob);if(r){if(name.startsWith('backup'))fileSaved();return}
+      msg(r===null?'Ainda não salvei o arquivo.':said);$('#msg').insertAdjacentHTML('beforeend','<button type="button" data-savebk>Salvar arquivo</button>');$('[data-savebk]').onclick=put};
+    await put();
   }catch(e){console.error(e);msg('Não consegui criar o backup: '+e.message)}finally{busy=false}
 }
 export const exportBackup=()=>give('backup-diario-musical.json',{...S,countries:state.OLDC});

@@ -6,7 +6,7 @@ import {JO} from './data/library-seal.js';
 import {autoDurations} from './durations.js';
 import {ALL, CVID, LIB, addPlay, albKey, artKey, baseTitle, group, mainArtist, rebuild, skn, songKey} from './library.js';
 import {render} from './screens.js';
-import {delPlay, editPlay} from './plays.js';
+import {allOrNothing, delPlay, editPlay} from './plays.js';
 import {S, state} from './state.js';
 import {save, softRender} from './sync.js';
 import {$, canZip, lzName, msg, norm, num, okImg, sleep} from './utils.js';
@@ -73,8 +73,13 @@ function csv(text){
   return rows.map(r=>Object.fromEntries(head.map((h,i)=>[h,r[i]||''])));
 }
 
-function parseSpotify(list){
-  let n=0;
+// A mesma música mais de uma vez no mesmo minuto: o 1º play fica com a chave de sempre (s|minuto|artista|música)
+// e cada outro ganha no fim o seu segundo exato (|@@37). Quem é quem sai da data guardada no play, não da ordem dos arquivos
+const REP=/^(s\|.*)\|@@([\d.]+)$/s;
+
+function parseSpotify(list){ // list: os registros de todos os arquivos juntos
+  const reps=new Map(),mins=new Map(); // reps: chave de sempre → segundos que já têm chave própria (no diário ou apagados)
+  for(const o of [S.plays,S.deleted])for(const k in o){const m=REP.exec(k);if(m){if(!reps.has(m[1]))reps.set(m[1],new Set());reps.get(m[1]).add(m[2])}}
   for(const x of list){
     const ext='ts' in x;
     const tr=ext?x.master_metadata_track_name:x.trackName, ar=ext?x.master_metadata_album_artist_name:x.artistName;
@@ -82,18 +87,35 @@ function parseSpotify(list){
     // conta tudo que tocou, mesmo menos de 30 s (só não entra o que nem chegou a tocar)
     if(!(ms>0))continue;
     const t=Date.parse(ext?x.ts:x.endTime.replace(' ','T')+'Z');
-    n+=addPlay(`s|${Math.floor(t/60000)}|${norm(ar)}|${norm(tr)}`,t,ar,tr,ext?x.master_metadata_album_album_name:'',ms,'s');
+    if(!t||!tr||!ar)continue;
+    const key=`s|${Math.floor(t/60000)}|${norm(ar)}|${norm(tr)}`;
+    let g=mins.get(key);if(!g)mins.set(key,g={ext:new Map(),basic:null});
+    const p=[t,ar,tr,ext?x.master_metadata_album_album_name:'',ms];
+    // mesmo horário exato em dois arquivos é o mesmo play; o histórico básico só tem o minuto, então vale 1 por minuto
+    if(!ext)g.basic||=p;else if(!g.ext.has(t))g.ext.set(t,p);else if(!g.ext.get(t)[3])g.ext.get(t)[3]=p[3];
+  }
+  let n=0;
+  for(const [key,g] of mins){
+    // apagado: não dá para saber qual dos plays do minuto era (antes todos viravam um só), então nenhum volta
+    if(S.deleted[key])continue;
+    const known=reps.get(key),l=[...g.ext.values()].sort((a,b)=>a[0]-b[0]),sec=p=>String(p[0]%60000/1000);
+    if(!l.length){if(!known||S.plays[key])n+=addPlay(key,...g.basic,'s');continue}
+    const old=S.plays[key],free=p=>!known?.has(sec(p));
+    // de quem é a chave de sempre: do play com a data guardada; se ela só tem o minuto (histórico básico) ou se a chave é nova, do 1º
+    let first=old&&l.find(p=>p[0]===old[0]);
+    if(!first&&(!old||old[0]%60000===0))first=l.find(free);
+    for(const p of l)n+=addPlay(p===first?key:`${key}|@@${sec(p)}`,...p,'s');
   }
   return n;
 }
 
-async function parseApple(files){
+function parseApple(files){
   const find=re=>files.filter(f=>re.test(f.name));
   const albums={},artists={},songAlb={};
-  for(const f of find(/Library Tracks\.json$/i)) for(const x of JSON.parse(await f.blob.text())){
+  for(const f of find(/Library Tracks\.json$/i)) for(const x of JSON.parse(f.text)){
     const k=norm(x.Title);if(x.Album)albums[norm(x.Artist)+'|'+k]=x.Album;if(x.Artist)artists[k]=x.Artist}
   const activity=[];
-  for(const f of find(/Play Activity\.csv$/i)) for(const r of csv(await f.blob.text())){
+  for(const f of find(/Play Activity\.csv$/i)) for(const r of csv(f.text)){
     const song=r['Song Name']||r['Content Name'];if(!song)continue;
     const al=r['Album Name']||r['Container Album Name'];
     if(al)(songAlb[norm(song)]||=new Set()).add(al);
@@ -104,7 +126,7 @@ async function parseApple(files){
   const album=(ar,tr)=>albums[norm(ar)+'|'+norm(tr)]||albums['|'+norm(tr)]||'';
   // biblioteca: cada faixa salva vira um item (sem play), para aparecer nas abas mesmo sem ter sido ouvida
   const lib={};let libN=0;
-  for(const f of find(/Library Tracks\.json$/i)) for(const x of JSON.parse(await f.blob.text())){
+  for(const f of find(/Library Tracks\.json$/i)) for(const x of JSON.parse(f.text)){
     if(!x.Title||!x.Artist)continue;
     const key='l'+(x['Track Identifier']||norm(x.Artist+'|'+x.Title+'|'+(x.Album||'')));
     if(S.deleted[key])continue;
@@ -117,20 +139,20 @@ async function parseApple(files){
   const byAlbum={};
   // nome do álbum sem "(10th Anniversary Edition)", "[Deluxe Version]", "(Remastered)" etc.: uma edição nova que não está na biblioteca acha o artista pela versão original
   const baseAlb=a=>norm(a).replace(/\s*[([][^)\]]*(anniversary|deluxe|edition|remaster|expanded|version|bonus)[^)\]]*[)\]]/g,'').replace(/\s+-\s+(single|ep)$/,'').trim();
-  for(const f of find(/Library Tracks\.json$/i)) for(const x of JSON.parse(await f.blob.text()))
+  for(const f of find(/Library Tracks\.json$/i)) for(const x of JSON.parse(f.text))
     if(x.Album&&(x['Album Artist']||x.Artist)){byAlbum[norm(x.Album)]||=x['Album Artist']||x.Artist;byAlbum['~'+baseAlb(x.Album)]||=x['Album Artist']||x.Artist}
   const learn=desc=>{const i=String(desc||'').indexOf(' - ');if(i>0){const k=norm(desc.slice(i+3));if(!artists[k])artists[k]=desc.slice(0,i)}};
-  for(const f of find(/Track Play History\.csv$/i)) for(const r of csv(await f.blob.text()))learn(r['Track Name']);
+  for(const f of find(/Track Play History\.csv$/i)) for(const r of csv(f.text))learn(r['Track Name']);
   // músicas e álbuns tocados sem estar na biblioteca: esses dois arquivos trazem "Artista - Música" e "Artista - Álbum"
   const albLearn=(type,desc)=>{if(!/^album$/i.test(type||''))return;const i=String(desc||'').indexOf(' - ');if(i<=0)return;
     const ar=desc.slice(0,i),al=desc.slice(i+3);byAlbum[norm(al)]||=ar;byAlbum['~'+baseAlb(al)]||=ar};
-  for(const f of find(/Recently Played Tracks\.csv$/i)) for(const r of csv(await f.blob.text())){learn(r['Track Description']);albLearn(r['Container Type'],r['Container Description'])}
-  for(const f of find(/Container Details\.csv$/i)) for(const r of csv(await f.blob.text()))albLearn(r['Container Type'],r['Container Description']);
+  for(const f of find(/Recently Played Tracks\.csv$/i)) for(const r of csv(f.text)){learn(r['Track Description']);albLearn(r['Container Type'],r['Container Description'])}
+  for(const f of find(/Container Details\.csv$/i)) for(const r of csv(f.text))albLearn(r['Container Type'],r['Container Description']);
   const daily=find(/Daily Tracks\.csv$/i);
   let n=0,from=Infinity,to=-Infinity;
   if(daily.length){
     const days={};
-    for(const f of daily) for(const r of csv(await f.blob.text())){
+    for(const f of daily) for(const r of csv(f.text)){
       const d=r['Date Played'],desc=r['Track Description'],i=desc.indexOf(' - ');
       if(!/^\d{8}$/.test(d)||i<0)continue;
       learn(desc);
@@ -170,8 +192,8 @@ async function parseApple(files){
   const id=(ar,tr)=>mainArtist(ar)+'|'+lzName(baseTitle(tr)),have=new Set(Object.values(S.plays).map(p=>id(p[1],p[2]))),ev=new Map(),lo=Date.UTC(2005,0,1),hi=Date.now();
   const names=new Map();for(const k in lib){const x=lib[k];names.set(norm(x[0]+' - '+x[1]),x)}
   const seen=(ar,tr,al,t,ms)=>{if(!ar||!lzName(baseTitle(tr))||!(t>lo&&t<hi))return;const k=id(ar,tr);if(have.has(k))return;const o=ev.get(k);if(!o||t>o[0])ev.set(k,[t,ar,tr,al,ms])};
-  for(const f of find(/Library Tracks\.json$/i)) for(const x of JSON.parse(await f.blob.text()))if(x.Artist&&x.Title&&+x['Track Play Count']>0)seen(x.Artist,x.Title,x.Album||'',Date.parse(x['Last Played Date']||''),+x['Track Duration']||0);
-  for(const f of find(/Track Play History\.csv$/i)) for(const r of csv(await f.blob.text())){
+  for(const f of find(/Library Tracks\.json$/i)) for(const x of JSON.parse(f.text))if(x.Artist&&x.Title&&+x['Track Play Count']>0)seen(x.Artist,x.Title,x.Album||'',Date.parse(x['Last Played Date']||''),+x['Track Duration']||0);
+  for(const f of find(/Track Play History\.csv$/i)) for(const r of csv(f.text)){
     const d=String(r['Track Name']||''),l=names.get(norm(d)),i=d.indexOf(' - ');if(i<1)continue;
     const ar=l?l[0]:d.slice(0,i),tr=l?l[1]:d.slice(i+3);seen(ar,tr,l?l[2]:album(ar,tr),+r['Last Played Date'],l?l[4]:0)}
   for(const [k,[t,ar,tr,al,ms]] of ev)n+=addPlay(`a|h|${t}|${norm(tr)}`,t,ar,tr,al,ms,'a');
@@ -186,24 +208,24 @@ let scNote='';
 
 const scSlug=u=>decodeURIComponent(String(u).split('/')[3]||'');
 
-async function scMeta(urls){
-  const todo=urls.filter(u=>!S.scm[u]);if(!todo.length)return;
+async function scMeta(urls){ // só busca: quem guarda é parseSoundCloud
+  const out={},todo=urls.filter(u=>!S.scm[u]);if(!todo.length)return out;
   let done=0,i=0;
   const one=async u=>{
     try{const j=await jsonp('https://soundcloud.com/oembed',{format:'js',url:u});
       const a=String(j?.author_name||'').trim();
-      if(a)S.scm[u]={a,c:okImg(j.thumbnail_url)?String(j.thumbnail_url).replace('-large.','-t500x500.'):''}}
+      if(a)out[u]={a,c:okImg(j.thumbnail_url)?String(j.thumbnail_url).replace('-large.','-t500x500.'):''}}
     catch(e){} // faixa apagada ou privada: fica sem nome (usa o perfil do link)
     msg(`Buscando os artistas no SoundCloud… ${num(++done)} de ${num(todo.length)}`);
   };
   // 4 pedidos por vez, com uma pausa curta, para não incomodar o SoundCloud
   await Promise.all(Array.from({length:Math.min(4,todo.length)},async()=>{while(i<todo.length){await one(todo[i++]);await sleep(120)}}));
-  await save('scm');
+  return out;
 }
 
-async function parseSoundCloud(files){
+function readSoundCloud(files){
   const rows=[],seen=new Set();
-  for(const f of files)for(const r of csv(await f.blob.text())){
+  for(const f of files)for(const r of csv(f.text)){
     const t=Date.parse(String(r.play_time||'').trim().replace(/\s*UTC$/,'Z').replace(' ','T'));
     const url=String(r.track_url||'').trim().split(/[?#]/)[0].replace(/\/+$/,'');
     const title=String(r.track_title||'').trim();
@@ -211,8 +233,11 @@ async function parseSoundCloud(files){
     const k=t+'|'+url;if(seen.has(k))continue;seen.add(k); // a mesma faixa duas vezes no mesmo segundo é uma só
     rows.push({t,url,title});
   }
+  return rows;
+}
+function parseSoundCloud(rows,meta){
   if(!rows.length)return 0;
-  await scMeta([...new Set(rows.map(x=>x.url))]);
+  Object.assign(S.scm,meta);
   // nome do perfil aprendido com as outras faixas dele (para as faixas que o oEmbed não achou)
   const bySlug={};for(const [u,m] of Object.entries(S.scm))if(m?.a)bySlug[scSlug(u).toLowerCase()]||=m.a;
   const artistOf=u=>S.scm[u]?.a||bySlug[scSlug(u).toLowerCase()]||scSlug(u);
@@ -236,11 +261,11 @@ async function parseSoundCloud(files){
 
 // as suas próprias faixas (tracks.csv): você já ouviu todas, então cada uma vira 1 play na data em que foi publicada,
 // com a duração completa, no nome do seu perfil (user.csv: só o nome é lido; e-mail, IP etc. ficam de fora)
-async function parseScOwn(trackFiles,userFiles){
+function parseScOwn(trackFiles,userFiles){
   let me='',slug='';
-  for(const f of userFiles){const u=csv(await f.blob.text())[0];if(u){me=String(u.username||'').trim();slug=String(u.permalink||'').trim()}}
+  for(const f of userFiles){const u=csv(f.text)[0];if(u){me=String(u.username||'').trim();slug=String(u.permalink||'').trim()}}
   let n=0,total=0;
-  for(const f of trackFiles)for(const r of csv(await f.blob.text())){
+  for(const f of trackFiles)for(const r of csv(f.text)){
     const url=String(r.url||'').trim().split(/[?#]/)[0].replace(/\/+$/,''),title=String(r.title||'').trim();
     if(!title||!/^https:\/\/(www\.)?soundcloud\.com\/[^/]+\/[^/]+$/.test(url))continue;
     const t=Date.parse(String(r.published_at||r.created_at||'').trim().replace(' ','T').replace(/\s*([+-]\d{2})(\d{2})$/,'$1:$2').replace(/\s*UTC$/,'Z'));
@@ -254,7 +279,6 @@ async function parseScOwn(trackFiles,userFiles){
     const g=String(r.genre||'').trim();if(g&&!S.genre[ck])S.genre[ck]=g[0].toUpperCase()+g.slice(1).toLowerCase();
   }
   if(total)scNote+=` Suas faixas: ${num(total)} (1 play cada, na data em que você publicou).`;
-  await save('genre');
   return n;
 }
 
@@ -277,7 +301,7 @@ export async function markLib(){
   if(S.cfg.jo1||!canZip||!window.crypto?.subtle||!ALL.length||!Object.keys(S.lib).length||$('#lock'))return;
   let L;
   try{
-    const ks=Object.keys(S.plays).filter(k=>S.plays[k][5]==='s').sort((a,b)=>{const x=[...a],y=[...b];for(let i=0;i<x.length&&i<y.length;i++)if(x[i]!==y[i])return x[i].codePointAt(0)-y[i].codePointAt(0);return x.length-y.length}).slice(0,40).join('\n');
+    const ks=Object.keys(S.plays).filter(k=>S.plays[k][5]==='s'&&!REP.test(k)).sort((a,b)=>{const x=[...a],y=[...b];for(let i=0;i<x.length&&i<y.length;i++)if(x[i]!==y[i])return x[i].codePointAt(0)-y[i].codePointAt(0);return x.length-y.length}).slice(0,40).join('\n');
     const b=Uint8Array.from(atob(JO),c=>c.charCodeAt(0)),key=await crypto.subtle.importKey('raw',await crypto.subtle.digest('SHA-256',new TextEncoder().encode(ks)),'AES-GCM',false,['decrypt']);
     const z=await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},key,b.slice(12));
     L=JSON.parse(await new Response(new Blob([z]).stream().pipeThrough(new DecompressionStream('gzip'))).text());
@@ -290,34 +314,48 @@ export async function markLib(){
   S.cfg.jo1=1;await save('plays','cfg');if(n)softRender();
 }
 
-export async function importFiles(list){
-  try{
-    msg('Lendo arquivos… (históricos grandes levam um tempinho)');
-    await safetyCopy('antes de importar');
-    const had=new Set(Object.keys(S.plays));
-    const files=[];for(const f of list)await collect(f.name,f,files);
-    let n=0,found=0;state.libCount=0;
-    for(const f of files) if(/(Streaming_?History.*|endsong.*)\.json$/i.test(f.name)){found++;n+=parseSpotify(JSON.parse(await f.blob.text()))}
+// sem nenhum await: nem a sincronização nem um toque na tela acontecem no meio
+function apply(files,sc,scRows,meta){
+  const keep={};for(const st of ['lib','tid','deleted','scm','covers','genre','car'])keep[st]={...S[st]};
+  const lc=state.libCount;
+  try{return allOrNothing(()=>{
+    const had=new Set(Object.keys(S.plays));const spot=[];let n=0,found=0;state.libCount=0;
+    for(const f of files) if(/(Streaming_?History.*|endsong.*)\.json$/i.test(f.name)){found++;for(const x of JSON.parse(f.text))spot.push(x)}
+    if(spot.length)n+=parseSpotify(spot);
     const apple=files.filter(f=>/(Daily Tracks\.csv|Play Activity\.csv|Track Play History\.csv|Recently Played Tracks\.csv|Container Details\.csv|Library Tracks\.json)$/i.test(f.name));
-    if(apple.length){found+=apple.length;n+=await parseApple(apple)}
-    scNote='';const sc=files.filter(f=>/play-history\.csv$/i.test(f.name));
-    if(sc.length){found+=sc.length;n+=await parseSoundCloud(sc)}
+    if(apple.length){found+=apple.length;n+=parseApple(apple)}
+    scNote='';if(sc.length){found+=sc.length;n+=parseSoundCloud(scRows,meta)}
     const own=files.filter(f=>/^tracks\.csv$/i.test(f.name));
-    if(own.length){found+=own.length;n+=await parseScOwn(own,files.filter(f=>/^user\.csv$/i.test(f.name)))}
+    if(own.length){found+=own.length;n+=parseScOwn(own,files.filter(f=>/^user\.csv$/i.test(f.name)))}
     // música no carro (CarPlay e Bluetooth): um resumo por dia
     for(const f of files) if(/CarPlay and Android Auto History\.csv$/i.test(f.name)){found++;
-      for(const x of csv(await f.blob.text())){const t=Date.parse(x['Event Date Time']);if(!t||!x['Event ID'])continue;
-        S.car[x['Event ID']]={t,ms:+x['Play Duration']||0,n:+x['Play Count']||0,cp:/carplay/i.test(x['Action Context']||'')}}
-      await save('car')}
+      for(const x of csv(f.text)){const t=Date.parse(x['Event Date Time']);if(!t||!x['Event ID'])continue;
+        S.car[x['Event ID']]={t,ms:+x['Play Duration']||0,n:+x['Play Count']||0,cp:/carplay/i.test(x['Action Context']||'')}}}
     for(const f of files) if(/^ja-ouvi\.json$/i.test(f.name)){found++; // [artista, música, álbum, duração]: 1 play sem data, só no que não tem nenhum
       const id=(ar,tr)=>mainArtist(ar)+'|'+lzName(baseTitle(tr)),have=new Set(Object.values(S.plays).map(p=>id(p[1],p[2])));let i=0;
-      for(const [ar,tr,al,ms] of JSON.parse(await f.blob.text())){i++;if(!have.has(id(ar,tr)))n+=addPlay(`x|${norm(ar)}|${norm(tr)}`,i,ar,tr,al,ms,'x')}}
-    if(!found)return msg('Não achei arquivos de histórico do Spotify, do Apple Music ou do SoundCloud aí.');
+      for(const [ar,tr,al,ms] of JSON.parse(f.text)){i++;if(!have.has(id(ar,tr)))n+=addPlay(`x|${norm(ar)}|${norm(tr)}`,i,ar,tr,al,ms,'x')}}
+    if(!found){state.libCount=lc;return null}
     const dup=dedupManual(had);
     rebuild();
     // capas achadas por busca de nome (podem estar erradas) dão lugar à capa exata pelo código da música
     for(const k of CVID.keys())if(S.covers[k]&&/mzstatic\.com/.test(S.covers[k])&&!S.cvx[k])delete S.covers[k];
-    await save('plays','lib','tid','covers','deleted');render();setTimeout(()=>autoDurations(),3000);
+    return {n,dup};
+  })}catch(e){Object.assign(S,keep);state.libCount=lc;rebuild();throw e}
+}
+
+export async function importFiles(list){
+  try{
+    msg('Lendo arquivos… (históricos grandes levam um tempinho)');
+    await safetyCopy('antes de importar');
+    const files=[];for(const f of list)await collect(f.name,f,files);
+    // 1) lê e busca tudo o que demora, sem mexer no diário
+    for(const f of files)if(/\.(csv|json)$/i.test(f.name))f.text=await f.blob.text();
+    const sc=files.filter(f=>/play-history\.csv$/i.test(f.name)),scRows=readSoundCloud(sc),meta=await scMeta([...new Set(scRows.map(x=>x.url))]);
+    // 2) põe no diário de uma vez só. Se algo falhar, tudo volta a ser como era
+    const r=apply(files,sc,scRows,meta);
+    if(!r)return msg('Não achei arquivos de histórico do Spotify, do Apple Music ou do SoundCloud aí.');
+    const {n,dup}=r;
+    await save('plays','lib','tid','covers','deleted','scm','genre','car');render();setTimeout(()=>autoDurations(),3000);
     // já busca todas as capas pelo código (150 por pedido), sem esperar aparecerem na tela; elas sincronizam com o celular
     for(const k of CVID.keys())if(!k.startsWith('@'))queueCover(k);
     msg(`${num(n)} ${n===1?'play novo importado':'plays novos importados'}.`+scNote+(dup?` ${num(dup)} ${dup>1?'plays manuais já estavam':'play manual já estava'} no histórico e ${dup>1?'foram trocados':'foi trocado'} pelo importado.`:'')+(state.libCount?` Biblioteca: ${num(state.libCount)} músicas, ${num(group(LIB,albKey).length)} álbuns, ${num(group(LIB,artKey).length)} artistas.`:''));
