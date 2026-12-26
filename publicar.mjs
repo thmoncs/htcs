@@ -8,6 +8,7 @@ const at=f=>path.join(src,f),read=f=>{if(!fs.existsSync(at(f)))die('falta '+f+' 
 const walk=d=>fs.readdirSync(d,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(path.join(d,e.name)):[path.join(d,e.name)]);
 if(path.resolve(src)===path.resolve(out))die('a pasta de origem e a do site são a mesma');
 const html0=read('index.html')+'',sw0=read('sw.js')+'';
+for(const m of ["'__VERSAO__'","{/*__ARQUIVOS__*/}","[/*__EXTRAS__*/]"])if(sw0.split(m).length!==2)die('o sw.js de '+src+' precisa ter o marcador '+m+' uma única vez (não use o sw.js já publicado)');
 const files=['style.css',...walk(at('js')).map(f=>path.relative(src,f).split(path.sep).join('/'))].sort(),body=new Map(files.map(f=>[f,read(f)]));
 // tudo que o index.html e o manifesto citam fora de js/ e style.css
 const links=[...html0.matchAll(/<(?:link|script)[^>]+(?:href|src)="(?!https?:)([^"]+)"/g)].map(m=>m[1]),own=links.filter(l=>/^(js\/|style\.css)/.test(l)),pub=new Set(links.filter(l=>!own.includes(l)));
