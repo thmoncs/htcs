@@ -32,9 +32,9 @@ with sync_playwright() as pw:
         ok('aparelho novo pede o e-mail',passo(a,'email'),L(a))
         a.pg.focus('#lock form.em input[type=email]');a.pg.keyboard.type('123456');a.settle(300)
         ok('números digitados no e-mail não mexem no teclado do código',a.pg.input_value('#lock form.em input[type=email]')=='123456' and L(a)['step']=='email' and not t.log,(L(a),t.log))
-        t.erro['otp']=(429,{'code':429,'error_code':'over_email_send_rate_limit','msg':'email rate limit exceeded'});m=L(a)['msg'];h.poe_email(a,M);ate(a,lambda:t.log);msg_nova(a,m);e=L(a)
-        ok('muitos pedidos (429): avisa em português e fica no e-mail',e['step']=='email' and bool(re.search('muit|aguard|esper|minut|segund|pouco|limite',e['msg'],re.I)) and 'rate' not in e['msg'],e)
-        t.erro={};h.poe_email(a,M);ok('e-mail enviado: pede o código',passo(a,'codigo') and t.pedidos('otp')[-1][2]['email']==M,(L(a),t.log[-1:]))
+        t.erro['otp']=(429,{'code':429,'error_code':'over_email_send_rate_limit','msg':'email rate limit exceeded'});h.poe_email(a,M);r=passo(a,'conta');a.settle(500);ok('pôr o e-mail não manda mensagem: pede os 6 números',r and not t.pedidos('otp'),(L(a),t.log));m=L(a)['msg'];h.tecla(a,'111111');ate(a,lambda:t.pedidos('token'));msg_nova(a,m);ok('conta que não existe: não abre, não cria e explica',L(a)['step']=='conta' and 'Primeira vez' in L(a)['msg'] and not t.us,L(a));a.settle(500);m=L(a)['msg'];lk(a,'codigo');ate(a,lambda:t.pedidos('otp'));a.settle(500);e=L(a)
+        ok('muitos pedidos (429): avisa em português e fica na tela',e['step']=='conta' and bool(re.search('muit|aguard|esper|minut|segund|pouco|limite',e['msg'],re.I)) and 'rate' not in e['msg'],e)
+        t.erro={};a.settle(500);lk(a,'codigo');ok('e-mail enviado: pede o código',passo(a,'codigo') and t.pedidos('otp')[-1][2]['email']==M,(L(a),t.log[-1:]))
         n=len(t.pedidos('verify'));h.tecla(a,'000000');ate(a,lambda:len(t.pedidos('verify'))>n);a.settle(500)
         e=L(a);ok('código do e-mail errado: avisa e continua pedindo o código',e['step']=='codigo' and e['msg'] and 'Token' not in e['msg'] and not e['email'],e)
         h.tecla(a,h.CODIGO);ok('código certo: pede para criar o PIN',passo(a,'novo'),L(a))
@@ -52,10 +52,17 @@ with sync_playwright() as pw:
         ok('10 erros: exige o e-mail e guarda o diário',i==9 and passo(a,'email') and not ls(a,'mbx-sess') and disco(a)==P0,(i,L(a),len(disco(a))))
         h.entrar(a,troca=None,email=M,pin='222222');ok('depois dos 10 erros, o mesmo e-mail reabre o mesmo diário',aberto(a) and plays(a)==P0,L(a))
         # esqueci
-        reabre(a);passo(a,'pin');lk(a,'email');r=passo(a,'email');h.poe_email(a,M);r=passo(a,'codigo') and r;h.tecla(a,h.CODIGO);r=novo_pin(a,'333333') and r
+        reabre(a);passo(a,'pin');lk(a,'esqueci');r=passo(a,'email');h.poe_email(a,M);r=passo(a,'codigo') and r;h.tecla(a,h.CODIGO);r=novo_pin(a,'333333') and r
         ok('esqueci o PIN: mesmo e-mail cria outro e o diário fica',r and plays(a)==P0,L(a))
         reabre(a);passo(a,'pin');h.tecla(a,'222222');ate(a,lambda:ls(a,'mbx-erros')=='1');r=L(a)['lock'];a.settle(300);h.tecla(a,'333333');ok('o PIN anterior não abre mais, o novo abre',r and aberto(a),L(a))
-        print('erros:',a.err[:3]);a.ctx.close()
+        print('erros:',a.err[:3]);C=A.C;a.ctx.close()
+        # aba anônima: começa vazia toda vez
+        n=len(t.pedidos('otp'))
+        for i in(1,2):
+            a=A(br,U,VP,empty=True);a.auth=t;A.C=C;passo(a,'email');h.poe_email(a,M);r=passo(a,'conta')
+            if i==1:
+                m=L(a)['msg'];k=len(t.pedidos('token'));h.tecla(a,'222222');ate(a,lambda:len(t.pedidos('token'))>k);msg_nova(a,m);a.settle(500);ok('números antigos não entram em outro aparelho',L(a)['step']=='conta' and not L(a)['email'],L(a))
+            h.tecla(a,'333333');r=aberto(a) and r;ate(a,lambda:len(plays(a))==len(P0));ok(f'aba anônima, {i}ª vez: abre com e-mail e 6 números, sem mandar e-mail',r and plays(a)==P0 and len(t.pedidos('otp'))==n,(L(a),len(plays(a))));a.ctx.close()
     def antigo():
         ID='conta-antiga';A.C={ID:s.Srv(50)};A.sv=A.C[ID];a=A(br,U,VP,empty=True);t=a.auth;c=t.legado('1234',ID);velha=c['senha'];mv=next(iter(t.us))
         K={k[1]:v[0] for k,v in A.C[ID].rows.items()}
@@ -77,7 +84,7 @@ with sync_playwright() as pw:
         reabre(a);r=quatro('1234') and r;ok('app fechado no meio da passagem: volta direto para a escolha dos 6 números',r and passo(a,'novo'),L(a));r=novo_pin(a,'444444') and r;a.settle(1500);S=json.loads(ls(a,'mbx-sess') or '{}').get('user',{})
         ok('passagem para o e-mail: mesma conta',r and S=={'id':ID,'email':M} and list(t.us)==[M] and ls(a,'mbx-owner')==ID,(S,list(t.us),L(a)))
         ok('nenhum play perdido, no aparelho nem na nuvem',plays(a)==K and disco(a)==K and {k[1]:v[0] for k,v in A.C[ID].rows.items() if k[0]=='plays' and not v[1]}==K,len(plays(a)))
-        s2=t.us.get(M,{}).get('senha') or '';ok('a senha antiga foi trocada por uma forte',s2!=velha and len(s2)>=20 and '444444' not in s2 and '1234' not in s2[:8],len(s2))
+        s2=t.us.get(M,{}).get('senha') or '';ok('a senha dos 4 números foi trocada pela dos 6',s2!=velha and t.sabe(M,'444444'),len(s2))
         reabre(a);r=passo(a,'pin');h.tecla(a,'444444');ok('reabrir pede os 6 números e não pergunta mais do e-mail',r and aberto(a),L(a));print('erros:',a.err[:3]);a.ctx.close()
         # outro aparelho
         a=A(br,U,VP,empty=True);a.auth=t;n=len(t.pedidos('token'));passo(a,'email');r=quatro('1234');ate(a,lambda:len(t.pedidos('token'))>n);a.settle(500)

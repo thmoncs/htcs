@@ -61,6 +61,9 @@ class Auth:
     def legado(s,codigo,id): # conta do tempo do código de 4 números: e-mail e senha saem do código
         url=re.search(r"SB_URL\s*=\s*['\"]([^'\"]+)",open(PASTA+'/js/config.js').read())[1]
         return s.conta('u'+_sha(f'htcs-email|{url}|{codigo}')[:24]+'@htcs.app',id,_sha(f'htcs-pass|{url}|{codigo}'))
+    def sabe(s,email,pin): # a conta existe e estes são os 6 números dela
+        url=re.search(r"SB_URL\s*=\s*['\"]([^'\"]+)",open(PASTA+'/js/config.js').read())[1]
+        return bool(s.fixo) or s.us.get(email,{}).get('senha')==_sha(f'htcs-conta|{url}|{email}|{pin}')
     def pedidos(s,ini):return [x for x in s.log if x[1].startswith(ini)]
     def sessao(s,email):
         i=s.ult=s.us[email]['id'];return 200,{'access_token':i,'refresh_token':'r'+i,'token_type':'bearer','expires_in':999999,'user':{'id':i,'email':email}}
@@ -119,7 +122,8 @@ def entrar(a,d=1,troca=True,n=20,email=None,pin=None):
             if e['lock'] and p not in feitos:
                 feitos.add(p)
                 if p=='email':poe_email(a,email)
-                elif p=='pin' and e['email']!=email:a.pg.click('#lock [data-lk="email"]',timeout=5000)
+                elif p=='pin' and e['email']!=email:a.pg.click('#lock [data-lk="esqueci"]',timeout=5000)
+                elif p=='conta' and not a.auth.sabe(email,pin):a.pg.click('#lock [data-lk="codigo"]',timeout=5000)
                 else:tecla(a,{'codigo':CODIGO,'':str(d)*4,'antigo':str(d)*4}.get(p,pin))
             a.settle(300)
         except Exception as x:

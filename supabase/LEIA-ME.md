@@ -1,5 +1,7 @@
 # Supabase: preparar a entrada por e-mail
 
+A pessoa entra com e-mail e 6 números. O app só manda e-mail para criar a conta, para trocar os números esquecidos e para passar uma conta antiga para o e-mail.
+
 Faça nesta ordem. Nenhuma senha ou chave deve ser colocada neste repositório: ele é público.
 Os nomes dos menus podem mudar um pouco no painel.
 
@@ -22,7 +24,7 @@ Publique o app logo depois de configurar. Com "Confirm email" ligado, a versão 
 ## 3. O dono passa primeiro
 
 1. Baixe um backup do diário em Opções.
-2. Entre com o código antigo, informe o e-mail, digite o código recebido e crie o PIN de 6 números.
+2. Entre com o código antigo, informe o e-mail, digite o código recebido e escolha os 6 números.
 3. Confira se o número de reproduções é o mesmo e se outro aparelho entra pelo e-mail.
 4. Só então avise as outras pessoas.
 

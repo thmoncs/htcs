@@ -36,7 +36,7 @@ const limit=()=>{const c=new AbortController();setTimeout(()=>c.abort(new Error(
 async function auth(path,body,{method='POST',token=''}={}){
   const r=await fetch(SB_URL+'/auth/v1/'+path,{method,signal:limit(),headers:{apikey:SB_KEY,'Content-Type':'application/json',...(token&&{Authorization:'Bearer '+token})},body:JSON.stringify(body)});
   const j=await r.json().catch(()=>({}));
-  if(!r.ok){const e=new Error(j.msg||j.error_description||j.message||('erro '+r.status));e.server=true;e.status=r.status;throw e}
+  if(!r.ok){const e=new Error(j.msg||j.error_description||j.message||('erro '+r.status));e.server=true;e.status=r.status;e.code=j.error_code;throw e}
   return j;
 }
 
@@ -50,7 +50,7 @@ async function refreshOnce(){
   catch(e){if([400,401,403].includes(e.status)){
     setSess(null);state.shadow=null;ls('mbx-lock',null);
     // quem já está no meio de uma entrada nova continua de onde estava
-    if(!($('#lock')&&!mig&&['codigo','novo','repete'].includes(st)))showLock(REFUSED);throw new Error(REFUSED)}throw e}
+    if(!($('#lock')&&!mig&&['conta','codigo','novo','repete'].includes(st)))showLock(REFUSED);throw new Error(REFUSED)}throw e}
 }
 
 export async function rest(path,opts={},retry=true){
@@ -62,13 +62,15 @@ export async function rest(path,opts={},retry=true){
 }
 
 /* ---------- tela de entrada ---------- */
-// Aparelho novo: e-mail + código que chega nele. Depois, 6 números que só valem neste aparelho.
+// Aparelho novo ou aba anônima: e-mail + 6 números. Onde já entrou, só os 6 números, até sem internet.
+// O e-mail só recebe um código para criar a conta ou trocar os números esquecidos.
 // Antes, 4 números viravam por dentro uma conta @htcs.app (creds). Essas contas ainda entram, e o app pede um e-mail para elas.
 const REFUSED='Entre de novo para continuar sincronizando. O diário deste aparelho continua aqui.';
 const MAX=10,WAIT=60; // erros seguidos antes de pedir o e-mail; segundos entre um envio e outro
 const STEPS={ // [quantos números, título, texto]
   pin:[6,'Digite seus 6 números','Digite seus 6 números'],
-  email:[0,'Entre com seu e-mail','Entre com seu e-mail. Você recebe um código para confirmar.'],
+  email:[0,'Entre com seu e-mail','Entre com seu e-mail.'],
+  conta:[6,'Digite seus 6 números',''],
   codigo:[6,'Digite o código do e-mail',''],
   novo:[6,'Escolha 6 números','Escolha 6 números para abrir o app neste aparelho.'],
   repete:[6,'Repita os 6 números','Digite os mesmos 6 números de novo.'],
@@ -76,6 +78,7 @@ const STEPS={ // [quantos números, título, texto]
 
 let st='pin',pin='',pinFirst='',pinBusy=false;
 let mail='',sentAt=0,tick=0; // e-mail digitado e a hora do último envio
+let forgot=false; // esqueceu os números: do e-mail vai direto para o código
 let pend=null; // entrada confirmada por e-mail, esperando os 6 números
 let mig=null; // conta de 4 números ganhando um e-mail: {v: trava antiga, fresh: acabou de entrar neste aparelho}
 
@@ -85,6 +88,8 @@ const toHex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).joi
 const hex=async t=>toHex(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)));
 
 async function creds(code){return {email:'u'+(await hex('htcs-email|'+SB_URL+'|'+code)).slice(0,24)+'@htcs.app',password:await hex('htcs-pass|'+SB_URL+'|'+code)}}
+// senha da conta, tirada do e-mail e dos 6 números
+const passOf=(email,code)=>hex('htcs-conta|'+SB_URL+'|'+email+'|'+code);
 const isOld=e=>/@htcs\.app$/i.test(e||'');
 
 // trava deste aparelho: v2:<sal>:<PBKDF2 dos 6 números>
@@ -99,13 +104,13 @@ export function showLock(t=''){
     const l=document.createElement('div');l.id='lock';l.setAttribute('role','dialog');
     const k=n=>`<button type="button" data-pk="${n}">${n}</button>`;
     l.innerHTML=`<div class="lt">htcs</div><div class="lm" role="status"></div><div class="dt"></div>
-      <form class="em"><input type="email" name="email" aria-label="Seu e-mail" placeholder="Seu e-mail" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="254" required><button type="submit">Receber código</button></form>
+      <form class="em"><input type="email" name="email" aria-label="Seu e-mail" placeholder="Seu e-mail" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="254" required><button type="submit">Continuar</button></form>
       <div class="kp">${[1,2,3,4,5,6,7,8,9].map(k).join('')}<span></span>${k(0)}<button type="button" class="nb" data-pk="del">Apagar</button></div><div class="la"></div>`;
-    l.addEventListener('submit',e=>{e.preventDefault();e.stopPropagation();sendCode(l.querySelector('.em input').value.trim().toLowerCase())});
+    l.addEventListener('submit',e=>{e.preventDefault();e.stopPropagation();byMail(l.querySelector('.em input').value.trim().toLowerCase())});
     l.addEventListener('click',e=>{const b=e.target.closest('[data-lk]');if(b){e.stopPropagation();second(b.dataset.lk)}});
     document.body.append(l);for(const q of ['#view','#bar'])$(q).inert=true; // atrás da entrada, nada recebe foco nem é lido
   }
-  closeMenu();askEnd?.(false);if(BN){BN.wait=false;banShow(BN.old);banClose()}swStop();pend=mig=null;document.body.style.overflow='hidden';
+  closeMenu();askEnd?.(false);if(BN){BN.wait=false;banShow(BN.old);banClose()}swStop();pend=mig=null;forgot=false;document.body.style.overflow='hidden';
   const v=ls('mbx-lock');step(!sess||!v?'email':v.startsWith('v2:')?'pin':'antigo',t);
 }
 
@@ -116,8 +121,10 @@ function step(s,t=''){
   l.dataset.step=s;l.setAttribute('aria-label',name);l.classList.remove('shake');
   l.querySelector('.dt').innerHTML='<i></i>'.repeat(n);l.querySelector('.dt').hidden=l.querySelector('.kp').hidden=em;l.querySelector('.em').hidden=!em;
   l.querySelector('.la').innerHTML=em?(mig?lk('depois','Agora não'):lk('antigo','Já uso o código de 4 números')):
-    s==='pin'?lk('email','Esqueci os 6 números'):s==='codigo'?lk('reenviar','Mandar outro código')+lk('email','Trocar e-mail'):s==='antigo'?lk('email','Entrar com e-mail'):'';
+    s==='pin'?lk('esqueci','Esqueci os 6 números'):s==='conta'?lk('codigo','Primeira vez ou esqueci os números')+lk('email','Trocar e-mail'):s==='codigo'?lk('reenviar','Mandar outro código')+lk('email','Trocar e-mail'):s==='antigo'?lk('email','Entrar com e-mail'):'';
   lockMsg(t||(em&&!navigator.onLine?'Sem internet. Para entrar com o e-mail, conecte o aparelho.':
+    em&&forgot?'Digite seu e-mail. Mando um código para você escolher outros 6 números.':
+    s==='conta'?`Digite os 6 números da conta ${mail}.`:
     em&&mig?'Agora a conta precisa de um e-mail, para você não perder o diário. Digite o seu para receber um código.':
     s==='codigo'?`Digite o código de 6 números que chegou em ${mail}. Veja também o spam.`:text));
   clearInterval(tick);if(s==='codigo'){tick=setInterval(count,1000);count()}
@@ -131,7 +138,9 @@ function count(){
 
 function second(k){
   if(pinBusy)return;
-  if(k==='antigo'||k==='email')step(k);
+  if(k==='esqueci'){forgot=true;step('email')}
+  else if(k==='antigo'||k==='email'){if(k==='antigo')forgot=false;step(k)}
+  else if(k==='codigo')sendCode(mail);
   else if(k==='reenviar')sendCode(mail);
   else if(k==='depois'&&mig)run(()=>mig.fresh?unlocked(sess,mig.v):openNow());
 }
@@ -161,7 +170,7 @@ export function pinKey(k){
   const n=STEPS[st][0];if(pinBusy||!n)return;
   if(k==='del')pin=pin.slice(0,-1);else if(pin.length<n)pin+=k;
   updDots();
-  if(pin.length===n){const c=pin,f={pin:byPin,codigo:byCode,novo:byNew,repete:byRepeat,antigo:byOld}[st];pinBusy=true;setTimeout(()=>run(()=>f(c)),40)}
+  if(pin.length===n){const c=pin,f={pin:byPin,conta:byAccount,codigo:byCode,novo:byNew,repete:byRepeat,antigo:byOld}[st];pinBusy=true;setTimeout(()=>run(()=>f(c)),40)}
 }
 
 // já desbloqueado antes neste aparelho: abre na hora, mesmo sem internet
@@ -176,12 +185,26 @@ async function byPin(code){
   if(n<MAX)return shake('Número errado. Tente de novo.');
   // só a entrada sai; o diário continua guardado no aparelho
   setSess(null);state.shadow=null;ls('mbx-lock',null);ls('mbx-erros',null);
-  step('email',`Você errou ${MAX} vezes. Entre com seu e-mail para escolher outros números. O diário deste aparelho continua aqui.`);
+  step('email',`Você errou ${MAX} vezes. Entre com seu e-mail. O diário deste aparelho continua aqui.`);
 }
 
 /* ---------- e-mail e código ---------- */
 // sessão ainda boa por pelo menos um minuto
 async function token(){if(!sess)throw new Error(REFUSED);if(sess.expires_at*1000<Date.now()+60000)await refresh();return sess.access_token}
+
+// só manda código para quem pediu; quem já tem conta digita os 6 números
+function byMail(email){
+  if(pinBusy||!email)return;
+  if(mig||forgot)return sendCode(email);
+  mail=email;step('conta');
+}
+
+async function byAccount(code){
+  lockMsg('Conferindo…');let j;
+  try{j=await auth('token?grant_type=password',{email:mail,password:await passOf(mail,code)})}
+  catch(e){if(e.status===400)return shake('E-mail ou números errados. Se é a sua primeira vez, ou se esqueceu, toque em “Primeira vez ou esqueci os números”.');throw e}
+  return unlocked(j,await makeLock(code));
+}
 
 function sendCode(email){
   if(pinBusy||!email)return;
@@ -221,12 +244,12 @@ function byNew(code){step('repete');pinFirst=code}
 
 async function byRepeat(code){
   if(code!==pinFirst){step('novo');return shake('Os números não batem. Escolha 6 números de novo.')}
-  lockMsg('Conferindo…');const v=await makeLock(code);
-  if(!mig)return unlocked(pend,v);
-  // a senha tirada dos 4 números deixa de valer
-  try{await auth('user',{password:toHex(crypto.getRandomValues(new Uint8Array(32)))},{method:'PUT',token:await token()})}
-  catch(e){if(!mig)throw e;step('novo');return shake('Não consegui terminar a troca. '+lockErr(e)+' Escolha os 6 números de novo.')}
-  return unlocked(sess,v);
+  lockMsg('Conferindo…');const v=await makeLock(code),m=mig,j=m?sess:pend;
+  // os 6 números passam a ser a senha da conta; os números de antes (4 ou 6) deixam de valer
+  try{await auth('user',{password:await passOf(j.user.email.toLowerCase(),code)},{method:'PUT',token:m?await token():j.access_token})}
+  catch(e){if(m&&!mig)throw e; // a sessão caiu no meio
+    if(e.code!=='same_password'){step('novo');return shake('Não consegui guardar os números. '+lockErr(e)+' Escolha os 6 números de novo.')}}
+  return unlocked(m?sess:j,v);
 }
 
 /* ---------- código antigo, de 4 números ---------- */
