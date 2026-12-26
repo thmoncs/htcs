@@ -28,10 +28,20 @@ export function putPlay(key,p){
   S.plays[key]=p;
 }
 // fn muda o play no lugar (menos a data)
-export function editPlay(key,fn){const p=S.plays[key];if(!p)return;mark(key,p,blockOf(p));p[F]=undefined;fn(p)}
+export function editPlay(key,fn){const p=S.plays[key];if(!p)return;if(held&&!held.has(p))held.set(p,[...p]);mark(key,p,blockOf(p));p[F]=undefined;fn(p)}
 export function delPlay(key){
+  // fica em pend mesmo que nunca tenha subido: o envio pode estar no caminho, e aí o play voltaria da nuvem
   const p=S.plays[key];if(p===undefined)return;mark(key,p,blockOf(p));delete S.plays[key];
-  if(pend.get(key).s===undefined)pend.delete(key); // nunca chegou a subir
+}
+// Tudo ou nada: faz fn (que não pode esperar nada no meio) e, se ela falhar, os plays e o que falta enviar voltam a ser o que eram
+let held=null; // play mudado no lugar → como ele era
+export function allOrNothing(fn){
+  const o={...S.plays},q=new Map([...pend].map(([k,x])=>[k,{...x}]));held=new Map();
+  try{return fn()}
+  catch(e){for(const [p,v] of held){p.splice(0,p.length,...v);p[F]=undefined}
+    for(const l of [S.plays,o])for(const k in l)if(S.plays[k]!==o[k])touched.add(blockOf(l[k]));
+    S.plays=o;pend=q;throw e}
+  finally{held=null}
 }
 function index(key,b){let l=keysOf.get(b);if(!l)keysOf.set(b,l=[]);l.push(key)}
 // troca o histórico inteiro. inCloud: já está igual na nuvem (veio de lá)
@@ -46,14 +56,14 @@ export function allPending(){for(const k in S.plays){const b=blockOf(S.plays[k])
 
 /* ---------- conversa com a sincronização ---------- */
 export function* unsent(){for(const [k,x] of pend){const p=S.plays[k];
-  if(p===undefined){if(x.s!==undefined)yield {k,del:true}}else{const j=JSON.stringify(p);if(j!==x.s)yield {k,j,v:p}}}}
+  if(p===undefined)yield {k,del:true};else{const j=JSON.stringify(p);if(j!==x.s)yield {k,j,v:p}}}}
 // a nuvem confirmou: j é o texto que subiu (undefined = exclusão)
 export function confirmed(k,j){const x=pend.get(k);if(!x)return;const p=S.plays[k],now=p===undefined?undefined:JSON.stringify(p);
   if(now===j)pend.delete(k);else x.s=j;touched.add(x.b)}
 // chegou da nuvem. Devolve true se mudou algo aqui
 export function fromCloud(k,v,deleted){
   const p=S.plays[k],now=p===undefined?undefined:JSON.stringify(p),x=pend.get(k);
-  if(x&&now!==x.s)return false; // mudou aqui e ainda não subiu: vale a daqui
+  if(x&&(now!==x.s||now===undefined&&!deleted))return false; // mudou aqui e ainda não subiu: vale a daqui
   const j=deleted?undefined:JSON.stringify(v);
   if(x){pend.delete(k);touched.add(x.b)}
   if(now===j)return false;
