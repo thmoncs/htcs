@@ -15,6 +15,7 @@ def pin(a,d,n=16):
     for _ in range(n):
         try:
             a.settle(300)
+            if a.pg.query_selector('#ask [type=submit]'):a.pg.click('#ask [type=submit]')
             if a.pg.evaluate("!document.querySelector('#lock')"):break
         except Exception:a.pg.wait_for_load_state()
     a.settle(1500)

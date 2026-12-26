@@ -187,13 +187,27 @@ async function runCovers(){
   }finally{cvBusy=false}
 }
 
+// A foto não carregou. Sem internet, ou com o site fora do ar, o endereço continua valendo: só é trocado se o site responde e a imagem falha de novo.
+// A capa escolhida à mão nunca é apagada
+async function imgFailed(k,u){
+  if(badImg.has(u)||S.cfg['cm|'+k]||!navigator.onLine)return;badImg.add(u);
+  try{await fetch(u,{mode:'no-cors',cache:'no-store'})}catch(e){badImg.delete(u);return}
+  const ok=await new Promise(r=>{const i=new Image();i.onload=()=>r(true);i.onerror=()=>r(false);i.src=u});
+  if(ok){badImg.delete(u);return showAgain()}
+  if(!navigator.onLine){badImg.delete(u);return}
+  if(S.covers[k]!==u||S.cfg['cm|'+k])return;
+  delete S.covers[k];delete S.cvx[k];save('covers','cvx');
+  cvMiss.delete(k);cvTried.delete(k);document.querySelectorAll('[data-cv]').forEach(el=>{if(el.dataset.cv===k)el.removeAttribute('data-cvw')});scanCovers();
+}
+// põe de volta as fotos que tinham falhado
+function showAgain(){document.querySelectorAll('[data-cv]').forEach(el=>{const u=S.covers[el.dataset.cv];if(okImg(u)&&!badImg.has(u)&&!el.querySelector('img')){el.insertAdjacentHTML('beforeend',imgTag(u));el.classList.add('has')}})}
+
 /* ---------- eventos ---------- */
 export function initCovers(){
   document.addEventListener('error',e=>{
     const im=e.target;if(im?.tagName!=='IMG')return;const el=im.parentElement;if(!el?.dataset?.cv)return;
     const k=el.dataset.cv,u=im.getAttribute('src');im.remove();el.classList.remove('has');
-    if(badImg.has(u))return;badImg.add(u);
-    if(S.covers[k]===u){delete S.covers[k];delete S.cvx[k];save('covers','cvx')}
-    cvMiss.delete(k);cvTried.delete(k);el.removeAttribute('data-cvw');scanCovers();
+    if(S.covers[k]===u)imgFailed(k,u);
   },true);
+  addEventListener('online',showAgain);
 }

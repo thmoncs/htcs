@@ -10,11 +10,11 @@ import {ALL, rebuild} from './library.js';
 import {closeMenu} from './menu.js';
 import {gota, swStop} from './navigation.js';
 import {render} from './screens.js';
-import {wipeAll} from './plays.js';
+import {unsent, wipeAll} from './plays.js';
 import {S, state} from './state.js';
 import {getKV, loadPrefs, queueSync, snapOpen, sync, updSyncBox} from './sync.js';
-import {askEnd} from './ui.js';
-import {$, sleep} from './utils.js';
+import {ask, askEnd} from './ui.js';
+import {$, nOf, sleep} from './utils.js';
 
 export let sess=null;
 try{sess=JSON.parse(localStorage.getItem('mbx-sess'))}catch(e){}
@@ -30,10 +30,14 @@ export function sbError(m){
   return t[m]||(/load failed|failed to fetch|network/i.test(m)?'Sem conexão com a internet. Tento de novo sozinho depois.':m);
 }
 
+// Pedido que nunca responde não pode prender a sincronização: desiste depois de 2 minutos (vale também para o corpo da resposta)
+const LIMIT=120000;
+const limit=()=>{const c=new AbortController();setTimeout(()=>c.abort(new Error('O servidor demorou demais para responder. Tento de novo sozinho depois.')),LIMIT);return c.signal};
+
 async function auth(path,body){
-  const r=await fetch(SB_URL+'/auth/v1/'+path,{method:'POST',headers:{apikey:SB_KEY,'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const r=await fetch(SB_URL+'/auth/v1/'+path,{method:'POST',signal:limit(),headers:{apikey:SB_KEY,'Content-Type':'application/json'},body:JSON.stringify(body)});
   const j=await r.json().catch(()=>({}));
-  if(!r.ok){const e=new Error(j.msg||j.error_description||j.message||('erro '+r.status));e.server=true;throw e}
+  if(!r.ok){const e=new Error(j.msg||j.error_description||j.message||('erro '+r.status));e.server=true;e.status=r.status;throw e}
   return j;
 }
 
@@ -43,12 +47,13 @@ function refresh(){return refreshing||=refreshOnce().finally(()=>{refreshing=nul
 
 async function refreshOnce(){
   try{keepSess(await auth('token?grant_type=refresh_token',{refresh_token:sess.refresh_token}))}
-  catch(e){if(e.server){setSess(null);state.shadow=null;try{localStorage.removeItem('mbx-lock')}catch(x){}showLock('Digite o código de novo para continuar sincronizando.');throw new Error('Digite o código de novo.')}throw e}
+  // só sai da conta se o servidor recusou a sessão. Erro passageiro (429, 5xx) não desconecta: a próxima sincronização tenta de novo
+  catch(e){if([400,401,403].includes(e.status)){setSess(null);state.shadow=null;try{localStorage.removeItem('mbx-lock')}catch(x){}showLock('Digite o código de novo para continuar sincronizando.');throw new Error('Digite o código de novo.')}throw e}
 }
 
 export async function rest(path,opts={},retry=true){
   if(sess.expires_at*1000<Date.now()+60000)await refresh();
-  const r=await fetch(SB_URL+'/rest/v1/'+path,{...opts,headers:{apikey:SB_KEY,Authorization:'Bearer '+sess.access_token,'Content-Type':'application/json',...(opts.headers||{})}});
+  const r=await fetch(SB_URL+'/rest/v1/'+path,{signal:limit(),...opts,headers:{apikey:SB_KEY,Authorization:'Bearer '+sess.access_token,'Content-Type':'application/json',...(opts.headers||{})}});
   if(r.status===401&&retry){await refresh();return rest(path,opts,false)}
   if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error(j.message||('o servidor respondeu '+r.status))}
   return r;
@@ -141,8 +146,14 @@ export async function resumeLogin(){
   if(!x?.j?.user)return;pinBusy=true;try{await unlocked(x.j,x.v)}catch(e){shake(sbError(e.message))}finally{pinBusy=false}
 }
 
+// Um número errado pode ser o código de outra pessoa: nada é apagado sem confirmar
+function okSwitch(){
+  const n=[...unsent()].length;
+  return ask('Trocar de diário?',`Este código é de outro diário. Para abrir, o app apaga deste aparelho o diário que está aqui e as cópias automáticas dele. O que já subiu continua na nuvem, no código antigo; o que ainda não subiu se perde${n?`: ${nOf(n,'alteração','alterações')} em reproduções`:''}.`,{ok:'Apagar e trocar'});
+}
+
 async function unlocked(j,v){
-  const owner=await dataOwner();if(owner&&owner!==j.user.id)return switchAccount(j,v);
+  const owner=await dataOwner();if(owner&&owner!==j.user.id)return await okSwitch()?switchAccount(j,v):showLock();
   keepSess(j);
   try{localStorage.setItem('mbx-lock',v);localStorage.setItem('mbx-owner',sess.user.id)}catch(e){}
   state.shadow=null;
