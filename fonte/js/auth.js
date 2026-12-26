@@ -138,7 +138,7 @@ function step(s,t=''){
   lockMsg(t||(em&&!navigator.onLine?'Sem internet. Para entrar com o e-mail, conecte o aparelho.':
     em&&forgot?'Digite seu e-mail. Mando um código para você escolher outros 6 números.':
     s==='conta'?`Digite os 6 números da conta ${mail}.`:
-    em&&mig?'Agora a conta precisa de um e-mail, para você não perder o diário. Digite o seu para receber um código.':
+    em&&mig?'Agora a conta precisa de um e-mail, para você não perder o diário. Digite o seu.':
     s==='codigo'?`Digite o código de 6 números que chegou em ${mail}. Veja também o spam.`:text));
   clearInterval(tick);if(s==='codigo'){tick=setInterval(count,1000);count()}
 }
@@ -202,21 +202,22 @@ async function byPin(code){
 }
 
 /* ---------- e-mail e código ---------- */
-// sessão ainda boa por pelo menos um minuto
-async function token(){if(!sess)throw new Error(REFUSED);if(sess.expires_at*1000<Date.now()+60000)await refresh();return sess.access_token}
-
 // só manda código para quem pediu; quem já tem conta digita os 6 números
 function byMail(email){
   if(pinBusy||!email)return;
-  if(mig||forgot)return sendCode(email);
+  if(mig)return run(async()=>{ // aqui não vai código: a própria pessoa confere o que digitou
+    if(await ask('Este é o seu e-mail?',`${email} — confira letra por letra. É com ele que você vai entrar no seu diário.`,{ok:'É esse',no:'Corrigir'})&&mig){mail=email;step('novo')}});
+  if(forgot)return sendCode(email);
   mail=email;step('conta');
 }
+
+async function enter(j,v){const tell=!ALL.length&&inLink()!==mail;await unlocked(j,v);if(tell&&!$('#lock'))tellLink()}
 
 async function byAccount(code){
   lockMsg('Conferindo…');let j;
   try{j=await auth('token?grant_type=password',{email:mail,password:await passOf(mail,code)})}
   catch(e){if(e.status===400)return shake('E-mail ou números errados. Se é a sua primeira vez, ou se esqueceu, toque em “Primeira vez ou esqueci os números”.');throw e}
-  const tell=!ALL.length&&inLink()!==mail;await unlocked(j,await makeLock(code));if(tell&&!$('#lock'))tellLink();
+  return enter(j,await makeLock(code));
 }
 
 function sendCode(email){
@@ -225,15 +226,8 @@ function sendCode(email){
   lockMsg('Mandando o código…');
   return run(async()=>{
     try{
-      if(mig){
-        // com "Confirm email" desligado, o Supabase troca o e-mail sem conferir: um erro de digitação perderia a conta
-        if((await auth('settings',undefined,{method:'GET'})).mailer_autoconfirm!==false)return shake('No Supabase, ligue “Confirm email” e tente de novo. Por enquanto, toque em “Agora não”.');
-        const r=await auth('user',{email},{method:'PUT',token:await token()});
-        // outro aparelho já tinha posto este mesmo e-mail na conta: não chega código, falta só escolher os números
-        if(r.email===email&&!r.new_email){ls('mbx-mig',sess.user.id);return step('novo')}
-      }else await auth('otp',{email,create_user:true});
+      await auth('otp',{email,create_user:true});
     }catch(e){
-      if(mig&&e.status===422)return shake('Esse e-mail já está em uso em outro diário.');
       if(e.status>=500)return shake('Não consegui mandar o e-mail. Confira o endereço e tente de novo daqui a pouco.');
       if([400,422].includes(e.status))return shake('Não consegui mandar para esse e-mail. Confira se está certo.');
       throw e}
@@ -243,13 +237,10 @@ function sendCode(email){
 
 async function byCode(code){
   lockMsg('Conferindo…');let j;
-  try{j=await auth('verify',{type:mig?'email_change':'email',email:mail,token:code})}
+  try{j=await auth('verify',{type:'email',email:mail,token:code})}
   catch(e){if([400,401,403,422].includes(e.status))return shake('Código errado ou vencido. Confira o último e-mail ou peça outro código.');throw e}
-  if(!j.access_token||!j.user?.id)return shake(mig?'No Supabase, desligue “Secure email change” e tente de novo.':'Não consegui entrar. Peça outro código.');
-  if(mig){
-    if(j.user.id!==sess?.user.id)throw new Error('Esse código é de outra conta. Peça outro código.');
-    keepSess(j);ls('mbx-mig',j.user.id); // se o app fechar aqui, na volta continua da escolha dos números
-  }else pend=j;
+  if(!j.access_token||!j.user?.id)return shake('Não consegui entrar. Peça outro código.');
+  pend=j;
   step('novo');
 }
 
@@ -257,12 +248,17 @@ function byNew(code){step('repete');pinFirst=code}
 
 async function byRepeat(code){
   if(code!==pinFirst){step('novo');return shake('Os números não batem. Escolha 6 números de novo.')}
-  lockMsg('Conferindo…');const v=await makeLock(code),m=mig,j=m?sess:pend;
-  // os 6 números passam a ser a senha da conta; os números de antes (4 ou 6) deixam de valer
-  try{await auth('user',{password:await passOf(j.user.email.toLowerCase(),code)},{method:'PUT',token:m?await token():j.access_token})}
-  catch(e){if(m&&!mig)throw e; // a sessão caiu no meio
-    if(e.code!=='same_password'){step('novo');return shake('Não consegui guardar os números. '+lockErr(e)+' Escolha os 6 números de novo.')}}
-  return unlocked(m?sess:j,v);
+  lockMsg('Conferindo…');const v=await makeLock(code),m=mig;
+  if(m){
+    // e-mail e senha mudam juntos no banco (função htcs_por_email): se falhar, a entrada pelos 4 números continua igual
+    try{await rest('rpc/htcs_por_email',{method:'POST',body:JSON.stringify({novo:mail,senha:await passOf(mail,code)})})}
+    catch(e){if(!mig)throw e;step('email');return shake('Não consegui trocar. '+lockErr(e))}
+    setSess({...sess,user:{...sess.user,email:mail}});return enter(sess,v);
+  }
+  // os 6 números passam a ser a senha da conta; os de antes deixam de valer
+  try{await auth('user',{password:await passOf(pend.user.email.toLowerCase(),code)},{method:'PUT',token:pend.access_token})}
+  catch(e){if(e.code!=='same_password'){step('novo');return shake('Não consegui guardar os números. '+lockErr(e)+' Escolha os 6 números de novo.')}}
+  return enter(pend,v);
 }
 
 /* ---------- código antigo, de 4 números ---------- */
@@ -274,7 +270,7 @@ async function byOld(code){
   catch(e){if(e.status===400||/invalid login credentials/i.test(e.message))return shake('Esse código não existe. Entre com seu e-mail.');throw e}
   return enterOld(j,v);
 }
-const needMail=()=>isOld(sess.user.email)||ls('mbx-mig')===sess.user.id;
+const needMail=()=>isOld(sess.user.email);
 
 // outra conta: pergunta e limpa o aparelho antes de pedir o e-mail (switchAccount recarrega e volta para cá)
 async function enterOld(j,v){
@@ -282,7 +278,7 @@ async function enterOld(j,v){
   if(!isOld(j.user.email))return unlocked(j,v);
   keepSess(j);ls('mbx-lock',v);ls('mbx-owner',j.user.id);state.shadow=null;askMail(v,true);
 }
-function askMail(v,fresh){mig={v,fresh};ls('mbx-mig')===sess.user.id?step('novo'):step('email')}
+function askMail(v,fresh){mig={v,fresh};step('email')}
 
 // de quem são os dados guardados neste aparelho
 async function dataOwner(){
@@ -294,7 +290,7 @@ const NEXT='htcs-entrar';
 async function switchAccount(j,v){
   lockMsg('Trocando de conta…');
   try{await wipeCopies();await wipeAll()}catch(e){console.error('limpar',e);throw new Error('Não consegui apagar os dados da outra conta. Feche as outras abas do htcs e tente de novo.')}
-  try{for(const k of ['mbx-sess','mbx-lock','mbx-erros','mbx-mig','mbx-owner','mbx-paises','htcs-diag','htcs-falhas','htcs-bk','htcs-bk-1','htcs-bk-aviso','htcs-sync-ok','htcs-sync-erros','htcs-conf'])localStorage.removeItem(k);
+  try{for(const k of ['mbx-sess','mbx-lock','mbx-erros','mbx-owner','mbx-paises','htcs-diag','htcs-falhas','htcs-bk','htcs-bk-1','htcs-bk-aviso','htcs-sync-ok','htcs-sync-erros','htcs-conf'])localStorage.removeItem(k);
     localStorage.setItem('mbx-owner',j.user.id);sessionStorage.setItem(NEXT,JSON.stringify({j,v}))}catch(e){}
   location.reload();await new Promise(()=>{});
 }
@@ -317,7 +313,7 @@ async function otherOwner(j,v){
 
 async function unlocked(j,v){
   if(await otherOwner(j,v))return;
-  keepSess(j);ls('mbx-lock',v);ls('mbx-owner',sess.user.id);ls('mbx-erros',null);if(v.startsWith('v2:'))ls('mbx-mig',null);
+  keepSess(j);ls('mbx-lock',v);ls('mbx-owner',sess.user.id);ls('mbx-erros',null);
   state.shadow=null;
   if(!ALL.length){ // aparelho vazio ou aba anônima: abre já com tudo, sem mostrar a tela pela metade
     S.cfg={};state.opening=true;lockMsg('Abrindo seu diário…');document.body.classList.add('opening');

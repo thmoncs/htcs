@@ -82,14 +82,14 @@ with sync_playwright() as pw:
         r=quatro('1234');ok('conta antiga entra com os 4 números e recebe o pedido de e-mail',tela_depois(a) and r,L(a))
         lk(a,'depois');r=aberto(a);ate(a,lambda:len(plays(a))==50);ok('"depois" abre o diário',r and plays(a)==K,(L(a),len(plays(a))))
         reabre(a);r=quatro('1234');ok('na próxima vez pergunta de novo',tela_depois(a) and r,L(a))
-        t.semconf=True;m=L(a)['msg'];h.poe_email(a,M);msg_nova(a,m);ate(a,lambda:'Confirm' in L(a)['msg'],10);ok('"Confirm email" desligado: avisa e não troca o e-mail da conta','Confirm email' in L(a)['msg'] and list(t.us)==[mv] and not t.pedidos('user'),L(a));t.semconf=False
-        # troca segura ligada no painel: o servidor aceita o código mas não conclui
-        t.segura=True;h.poe_email(a,M);r=passo(a,'codigo');m=L(a)['msg'];h.tecla(a,h.CODIGO);ate(a,lambda:t.pedidos('verify'));msg_nova(a,m);a.settle(300);e=L(a)
-        ok('troca de e-mail não concluída pelo servidor: avisa e não abre pela metade',r and e['lock'] and e['step'] not in('novo','repete') and e['msg'] not in('',m,'Conferindo…') and 'undefined' not in e['msg'],e)
-        ok('e a entrada antiga continua valendo',t.us.get(mv,{}).get('senha')==velha and not any(b.get('password') for _,_,b in t.pedidos('user')))
-        reabre(a);r=quatro('1234');ok('a conta antiga ainda abre',tela_depois(a) and r,L(a))
-        t.segura=False;h.poe_email(a,M);r=passo(a,'codigo');h.tecla(a,h.CODIGO);r=passo(a,'novo') and r
-        reabre(a);r=quatro('1234') and r;ok('app fechado no meio da passagem: volta direto para a escolha dos 6 números',r and passo(a,'novo'),L(a));r=novo_pin(a,'444444') and r;a.settle(1500);S=json.loads(ls(a,'mbx-sess') or '{}').get('user',{})
+        def conf(q):r=ate(a,lambda:L(a)['ask']);x=a.pg.inner_text('#ask p') if r else '';a.pg.click('#ask [type=submit]' if q else '#ask [data-no]',timeout=5000);a.settle(300);return M in x
+        h.poe_email(a,M);r=conf(False);ok('confere o e-mail com a pessoa antes; "Corrigir" volta para o campo',r and L(a)['step']=='email' and not t.pedidos('rpc'),L(a))
+        t.falha=(500,{'message':'fora do ar'});h.poe_email(a,M);r=conf(True) and passo(a,'novo');h.tecla(a,'444444');r=passo(a,'repete') and r;h.tecla(a,'444444');ate(a,lambda:t.pedidos('rpc'));r=passo(a,'email') and r
+        ok('a troca falhou no servidor: avisa, e a entrada antiga continua valendo',r and 'trocar' in L(a)['msg'] and t.us.get(mv,{}).get('senha')==velha,L(a));t.falha=None
+        reabre(a);r=quatro('1234');h.poe_email(a,M);r=conf(True) and passo(a,'novo') and r
+        reabre(a);r=quatro('1234') and r;ok('app fechado no meio da passagem: nada mudou, recomeça',r and tela_depois(a) and list(t.us)==[mv],L(a))
+        a.ctx.close();a=A(br,U,VP,empty=True);a.auth=t;r=quatro('1234') and tela_depois(a) and r # aba anônima
+        h.poe_email(a,M);r=conf(True) and r;r=novo_pin(a,'444444') and r;ate(a,lambda:len(plays(a))==50);a.settle(1500);S=json.loads(ls(a,'mbx-sess') or '{}').get('user',{});ok('a passagem não manda nenhum e-mail e oferece o favorito',not t.pedidos('otp') and bool(a.pg.query_selector('#msg [data-meulink]')),L(a))
         ok('passagem para o e-mail: mesma conta',r and S=={'id':ID,'email':M} and list(t.us)==[M] and ls(a,'mbx-owner')==ID,(S,list(t.us),L(a)))
         ok('nenhum play perdido, no aparelho nem na nuvem',plays(a)==K and disco(a)==K and {k[1]:v[0] for k,v in A.C[ID].rows.items() if k[0]=='plays' and not v[1]}==K,len(plays(a)))
         s2=t.us.get(M,{}).get('senha') or '';ok('a senha dos 4 números foi trocada pela dos 6',s2!=velha and t.sabe(M,'444444'),len(s2))
