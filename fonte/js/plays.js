@@ -6,7 +6,7 @@ import {msg} from './utils.js';
 
 /* Banco 'htcs-plays' (separado do antigo 'diario-musical', que não é alterado):
    store 'b': número do mês → {d:{chave: play}, u:{chave: versão que está na nuvem, ou null}, n: quantos plays}
-   store 'm': 'meta' → {b:{mês: n}, mig:{...relatório da mudança}}
+   store 'm': 'meta' → {b:{mês: n}, r:{mês: versão do bloco; falta nos antigos}, mig:{...relatório da mudança}}
    Por que blocos e não um registro por play: toda tela precisa dos totais do histórico inteiro. Medido com 500 mil plays no Chrome:
    abrir 0,7 s em blocos e 11,6 s em registros individuais; salvar um play 38 ms em blocos e 580 ms no objeto único de antes.
    d e u ficam no mesmo bloco, gravados na mesma transação: "o que tenho" e "o que a nuvem tem" nunca discordam depois de uma queda. */
@@ -16,12 +16,19 @@ export let pend=new Map();
 export let legacy=false; // true = a mudança falhou; continua no formato antigo e tenta de novo na próxima abertura
 export let lostBlocks=false; // faltava bloco no aparelho: a sincronização baixa tudo de novo
 
+/* Duas abas abertas: cada uma tem o diário inteiro na memória. Antes de gravar, flush0 confere a versão dos blocos; os que outra aba
+   mudou são lidos e juntados. O que esta aba não mexeu desde a última gravação (não está em 'mine') vale como está no banco, inclusive exclusões.
+   mine: chave → 0 (mudei o play aqui) ou {s: texto que a nuvem tem, n: 1 se desceu de lá} (só soube algo da nuvem) */
+let mine=new Map(),rev={},whole=false; // rev: versão de cada bloco vista por esta aba; whole: o histórico inteiro foi trocado, não junta
+const TAB=crypto.getRandomValues(new Uint32Array(2)).join('-');let revN=0;
+const note=(k,x)=>{if(mine.get(k)!==0)mine.set(k,x)};
+
 const blockOf=p=>Math.floor(p[0]/2629746000);
 const req=r=>new Promise((ok,no)=>{r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
 const breathe=()=>new Promise(r=>setTimeout(r,0));
 
 /* ---------- mexer num play (é sempre por aqui, para saber o que gravar e o que enviar) ---------- */
-const mark=(key,old,b)=>{if(!pend.has(key))pend.set(key,{s:old===undefined?undefined:JSON.stringify(old),b});touched.add(b)};
+const mark=(key,old,b)=>{if(!pend.has(key))pend.set(key,{s:old===undefined?undefined:JSON.stringify(old),b});mine.set(key,0);touched.add(b)};
 export function putPlay(key,p){
   const old=S.plays[key],b=blockOf(p);mark(key,old,b);
   if(old!==undefined){const b0=blockOf(old);if(b0!==b){touched.add(b0);index(key,b);pend.get(key).b=b}}else{index(key,b);pend.get(key).b=b}
@@ -36,35 +43,37 @@ export function delPlay(key){
 // Tudo ou nada: faz fn (que não pode esperar nada no meio) e, se ela falhar, os plays e o que falta enviar voltam a ser o que eram
 let held=null; // play mudado no lugar → como ele era
 export function allOrNothing(fn){
-  const o={...S.plays},q=new Map([...pend].map(([k,x])=>[k,{...x}]));held=new Map();
+  const o={...S.plays},q=new Map([...pend].map(([k,x])=>[k,{...x}])),m=new Map(mine);held=new Map();
   try{return fn()}
   catch(e){for(const [p,v] of held){p.splice(0,p.length,...v);p[F]=undefined}
     for(const l of [S.plays,o])for(const k in l)if(S.plays[k]!==o[k])touched.add(blockOf(l[k]));
-    S.plays=o;pend=q;throw e}
+    S.plays=o;pend=q;mine=m;throw e}
   finally{held=null}
 }
 function index(key,b){let l=keysOf.get(b);if(!l)keysOf.set(b,l=[]);l.push(key)}
 // troca o histórico inteiro. inCloud: já está igual na nuvem (veio de lá)
 export function setPlays(o,inCloud){
   for(const b of keysOf.keys())touched.add(b);
-  S.plays=o;keysOf=new Map();pend=new Map();
+  S.plays=o;keysOf=new Map();pend=new Map();mine=new Map();whole=true;
   for(const k in o){const b=blockOf(o[k]);index(k,b);if(!inCloud)pend.set(k,{s:undefined,b})}
   for(const b of keysOf.keys())touched.add(b);
 }
 // a conta mudou, ou não se sabe o que a nuvem tem: tudo volta a ser "ainda não enviado"
-export function allPending(){for(const k in S.plays){const b=blockOf(S.plays[k]);pend.set(k,{s:undefined,b});touched.add(b)}}
+export function allPending(){for(const k in S.plays){const b=blockOf(S.plays[k]);pend.set(k,{s:undefined,b});note(k,{s:undefined});touched.add(b)}}
 
 /* ---------- conversa com a sincronização ---------- */
 export function* unsent(){for(const [k,x] of pend){const p=S.plays[k];
   if(p===undefined)yield {k,del:true};else{const j=JSON.stringify(p);if(j!==x.s)yield {k,j,v:p}}}}
 // a nuvem confirmou: j é o texto que subiu (undefined = exclusão)
-export function confirmed(k,j){const x=pend.get(k);if(!x)return;const p=S.plays[k],now=p===undefined?undefined:JSON.stringify(p);
-  if(now===j)pend.delete(k);else x.s=j;touched.add(x.b)}
+export function confirmed(k,j){let x=pend.get(k);const p=S.plays[k],now=p===undefined?undefined:JSON.stringify(p);
+  if(!x){if(now===j)return;pend.set(k,x={s:j,b:blockOf(p||JSON.parse(j))})} // durante o envio chegou outra versão, de outra aba
+  if(now===j)pend.delete(k);else x.s=j;note(k,{s:j});touched.add(x.b)}
 // chegou da nuvem. Devolve true se mudou algo aqui
 export function fromCloud(k,v,deleted){
   const p=S.plays[k],now=p===undefined?undefined:JSON.stringify(p),x=pend.get(k);
   if(x&&(now!==x.s||now===undefined&&!deleted))return false; // mudou aqui e ainda não subiu: vale a daqui
   const j=deleted?undefined:JSON.stringify(v);
+  if(x||now!==j)note(k,{s:j,n:1});
   if(x){pend.delete(k);touched.add(x.b)}
   if(now===j)return false;
   if(p!==undefined)touched.add(blockOf(p));
@@ -82,17 +91,56 @@ function block(b){const d={},u={},l=keysOf.get(b)||[];let n=0;
 export function flushPlays(){return flushing=flushing.then(flush0,flush0)}
 async function flush0(){
   if(!touched.size)return true;
-  const bs=[...touched];touched.clear();
+  let bs=[],D=new Map(),w=false,got=null;
+  const take=()=>{bs=[...touched];touched.clear();D=mine;mine=new Map();w=whole;whole=false};
+  const giveBack=()=>{bs.forEach(b=>touched.add(b));for(const [k,x] of mine)if(x===0||D.get(k)!==0)D.set(k,x);mine=D;if(w)whole=true;bs=[];D=new Map();w=false};
   try{
-    if(legacy||!pdb){if(!state.db)return false;await kvWrite(s=>{s.put(S.plays,'plays');s.put([...pend],'pend')});return true}
-    const B=new Map(bs.map(b=>[b,block(b)]));
-    for(const [k,x] of pend){const o=B.get(x.b);if(o)o.u[k]=x.s===undefined?null:x.s}
-    const m={...meta,b:{...meta.b}};for(const [b,o] of B)if(o.n||Object.keys(o.u).length)m.b[b]=o.n;else delete m.b[b];
+    if(legacy||!pdb){if(!state.db)return false;take();await kvWrite(s=>{s.put(S.plays,'plays');s.put([...pend],'pend')});return true}
+    let m,R;
     await withDB({get:()=>pdb,open:async()=>{const o=pdb,d=await openP();if(d){pdb=d;try{o.close()}catch(e){}}return d}},async d=>{
-      const t=d.transaction(['b','m'],'readwrite'),s=t.objectStore('b');for(const [b,o] of B)b in m.b?s.put(o,b):s.delete(b);t.objectStore('m').put(m,'meta');await done(t)});
-    meta=m;return true;
-  }catch(e){bs.forEach(b=>touched.add(b));saveFailed('gravar plays',e);return false}
+      const t=d.transaction(['b','m'],'readwrite'),s=t.objectStore('b'),end=done(t);end.catch(()=>{});
+      try{
+        const M=await req(t.objectStore('m').get('meta')),St=new Map();
+        if(!M)throw new Error('o banco foi esvaziado em outra aba');
+        if(!whole){const r=M.r||{},l=[...new Set([...Object.keys(r),...Object.keys(rev)])].filter(b=>r[b]!==rev[b]).map(Number);
+          (await Promise.all(l.map(b=>req(s.get(b))))).forEach((x,i)=>St.set(l[i],x||{d:{},u:{}}))}
+        // daqui até o fim das gravações nada espera: memória e banco não mudam no meio
+        take();const W=new Set(bs);if(St.size)got=merge(St,D,W)||got;
+        const B=new Map([...W].map(b=>[b,block(b)]));
+        for(const [k,x] of pend){const o=B.get(x.b);if(o)o.u[k]=x.s===undefined?null:x.s}
+        m=w?{...meta,b:{},r:{}}:{...M,b:{...M.b},r:{...M.r}};R={...(w?{}:rev)};for(const b of St.keys()){if(m.r[b]===undefined)delete R[b];else R[b]=m.r[b]}
+        if(w)s.clear();
+        for(const [b,o] of B){if(o.n||Object.keys(o.u).length){m.b[b]=o.n;m.r[b]=R[b]=TAB+'.'+ ++revN;s.put(o,b)}else{delete m.b[b];delete m.r[b];delete R[b];s.delete(b)}}
+        t.objectStore('m').put(m,'meta');await end;
+      }catch(e){giveBack();try{t.abort()}catch(x){}throw e}
+    });
+    meta=m;rev=R;if(got)joined(got);return true;
+  }catch(e){giveBack();saveFailed('gravar plays',e);return false}
 }
+// junta na memória os blocos que outra aba gravou. St: mês → bloco do banco; D: o que mudou aqui; W: meses a gravar
+function merge(St,D,W){
+  const nd=new Map(),nu=new Map(),K=new Set();let ch=false,up=false;
+  for(const [b,x] of St){
+    for(const k in x.d){nd.set(k,x.d[k]);K.add(k);if(D.has(k))W.add(b)}
+    for(const k in x.u){nu.set(k,{s:x.u[k]===null?undefined:x.u[k],b});K.add(k);if(D.has(k))W.add(b)}
+    for(const k of keysOf.get(b)||[])K.add(k);
+  }
+  for(const [k,x] of pend)if(St.has(x.b))K.add(k);
+  const txt=p=>p===undefined?undefined:JSON.stringify(p);
+  for(const k of K){
+    const c=D.get(k);if(c===0)continue; // mudei aqui: vale o daqui
+    const p=S.plays[k],q=nd.get(k),x=pend.get(k),y=nu.get(k);
+    if(q===undefined&&p!==undefined&&!St.has(blockOf(p)))continue; // está num bloco que ninguém mexeu
+    const same=txt(p)===txt(q);
+    if(c&&(same||c.n&&(!y||txt(q)===y.s)))continue; // o que soube da nuvem é mais novo
+    if(!same){ch=true;if(q===undefined)delete S.plays[k];else{const b=blockOf(q);if(p===undefined||blockOf(p)!==b)index(k,b);S.plays[k]=q}}
+    if(c){const b=q!==undefined?blockOf(q):y?.b??x?.b??blockOf(p);pend.set(k,{s:c.s,b});W.add(b);up=true} // outra aba mudou depois do que subiu: sobe de novo
+    else if(y){pend.set(k,y);up=true}else if(x&&St.has(x.b))pend.delete(k);
+  }
+  return ch||up?{ch,up}:null;
+}
+// chegou algo de outra aba: atualiza a tela e envia o que faltar
+function joined({ch,up}){setTimeout(async()=>{try{const y=await import('./sync.js');if(ch)y.softRender();if(up){y.dirty.add('plays');y.queueSync()}}catch(e){console.error('juntar abas',e)}},0)}
 
 /* ---------- abrir ---------- */
 const openP=()=>new Promise(res=>{try{const r=indexedDB.open('htcs-plays',1);
@@ -106,12 +154,12 @@ export async function loadPlays(){
   try{
     meta=await req(pdb.transaction('m').objectStore('m').get('meta'));
     if(!meta?.mig)return await migrate();
-    const o={};keysOf=new Map();pend=new Map();let bad=0;const seen=new Set();
+    rev={...meta.r};const o={};keysOf=new Map();pend=new Map();let bad=0;const seen=new Set();
     for await(const [b,x] of readBlocks()){seen.add(String(b));const l=[];for(const k in x.d){o[k]=x.d[k];l.push(k)}keysOf.set(b,l);if(l.length!==x.n)bad++;
       for(const k in x.u)pend.set(k,{s:x.u[k]===null?undefined:x.u[k],b})}
     for(const b in meta.b)if(!seen.has(b))bad++;
     S.plays=o;
-    if(bad){console.warn('blocos com problema:',bad);meta.lost=true;meta.b={};for(const b of keysOf.keys())touched.add(b);await flush0()}
+    if(bad){console.warn('blocos com problema:',bad);meta.lost=true;whole=true;for(const b of keysOf.keys())touched.add(b);await flush0()}
     lostBlocks=!!meta.lost;
   }catch(e){console.error('abrir plays',e);
     // o banco novo não abriu: usa a última cópia do formato antigo; o que falta desce da nuvem
@@ -142,7 +190,7 @@ async function migrate(){
     if(ok!==n||total!==n)throw new Error(`conferência não bateu: ${n} antes, ${total} depois, ${ok} iguais`);
     if(lostBlocks)meta.lost=true;
     meta.mig={em:Date.now(),antes:n,depois:total,iguais:ok,ms:Date.now()-t0};
-    const t=pdb.transaction('m','readwrite');t.objectStore('m').put(meta,'meta');await done(t);touched.clear();
+    const t=pdb.transaction('m','readwrite');t.objectStore('m').put(meta,'meta');await done(t);touched.clear();mine.clear();rev={};
   }catch(e){
     console.error('mudança do banco',e);legacy=true;
     try{const c=pdb.transaction(['b','m'],'readwrite');c.objectStore('b').clear();c.objectStore('m').clear();await done(c)}catch(x){}
@@ -150,14 +198,14 @@ async function migrate(){
   }
 }
 // a nuvem já está mandando de novo o que faltava
-export async function healed(){if(!lostBlocks)return;lostBlocks=false;if(!meta?.lost||legacy||!pdb)return;delete meta.lost;try{const t=pdb.transaction('m','readwrite');t.objectStore('m').put(meta,'meta');await done(t)}catch(e){}}
+export async function healed(){if(!lostBlocks)return;lostBlocks=false;if(!meta?.lost||legacy||!pdb)return;delete meta.lost;try{const t=pdb.transaction('m','readwrite'),s=t.objectStore('m'),m=await req(s.get('meta'));if(m){delete m.lost;s.put(m,'meta')}await done(t)}catch(e){}}
 // Troca de conta: esvazia os dois bancos, inclusive a cópia de antes da mudança, e confere. Depois disso esta página não grava mais nada
 export async function wipeAll(){
   await flushing.catch(()=>{});
   const count=(d,n)=>req(d.transaction(n).objectStore(n).count());
   if(pdb){const t=pdb.transaction(['b','m'],'readwrite');t.objectStore('b').clear();t.objectStore('m').clear();await done(t);if(await count(pdb,'b')+await count(pdb,'m'))throw new Error('banco de plays não esvaziou')}
   if(state.db){await kvWrite(s=>s.clear());if(await count(state.db,'kv'))throw new Error('banco não esvaziou')}
-  touched.clear();pend.clear();pdb?.close();state.db?.close();pdb=null;state.db=null;
+  touched.clear();pend.clear();mine.clear();pdb?.close();state.db?.close();pdb=null;state.db=null;
 }
 // Integridade: lê o banco inteiro de novo e compara com o que está na tela, play por play. Não altera nada
 export async function checkPlays(){
