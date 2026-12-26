@@ -2,7 +2,7 @@
 import syncbug as s,harness as h,json
 from playwright.sync_api import sync_playwright
 def ok(n,c,x=''):print(('OK   ' if c else 'FALHA'),n,x if not c else '',flush=True)
-class A(s.A):
+class A(s.Contas):
     img='ok';refresh=200;hang=0
     def route(self,r):
         q=r.request;u=q.url;H={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*'}
@@ -11,28 +11,17 @@ class A(s.A):
             if self.img=='apagada':return r.fulfill(status=404,body='',headers=H)
         if '/auth/v1/token' in u and q.method=='POST':
             if 'grant_type=refresh' in u and self.refresh!=200:return r.fulfill(status=self.refresh,json={'message':'recusado'},headers=H)
-            b=json.loads(q.post_data);v='conta-'+b.get('email',b.get('refresh_token','?'))[1:7]
-            return r.fulfill(json={'access_token':v,'refresh_token':'r'+v[6:],'expires_in':999999,'user':{'id':v,'email':''}},headers=H)
-        t=(q.headers.get('authorization') or '')[7:]
-        if t.startswith('conta-') and 'rest/v1' in u:self.sv=self.C.setdefault(t,s.Srv(0))
         if self.hang and 'rest/v1' in u and q.method=='POST' and 'm|7' in (q.post_data or ''):self.hang-=1;self.preso=r;return # nunca responde
         return super().route(r)
-def pin(a,d):
-    for _ in range(4):a.pg.click(f'#lock [data-pk="{d}"]')
-    for _ in range(16):
-        try:
-            a.settle(300)
-            if a.pg.query_selector('#ask') or not a.pg.query_selector('#lock'):break
-        except Exception:a.pg.wait_for_load_state()
-    a.settle(1500)
+def pin(a,d):h.entrar(a,d,troca=None);a.settle(1500)
 def ev(a,b,x=None):return a.pg.evaluate("async x=>{const S=(await import('/js/state.js')).S,P=await import('/js/plays.js'),Y=await import('/js/sync.js'),L=await import('/js/library.js'),U=await import('/js/auth.js');"+b+"}",x)
 def novo(d=1):
     A.C={};A.sv=s.Srv(0);a=A(br,U,{'width':390,'height':844});pin(a,d);[a.settle(3000) for _ in range(4)];return a
-def abre(a):a.pg.reload();a.pg.wait_for_selector('#lock .kp');pin(a,1);h.tab('Álbuns')(a);[a.settle(3000) for _ in range(3)]
+def abre(a):a.pg.reload();a.pg.wait_for_selector('#lock');pin(a,1);h.tab('Álbuns')(a);[a.settle(3000) for _ in range(3)]
 vivas=lambda a:sum(k[0]=='covers' and not v[1] for k,v in a.sv.rows.items())
 N="return Object.keys(S.covers).length"
 with sync_playwright() as pw:
-    br=pw.chromium.launch(args=['--no-sandbox']);U=h.srv(h.PASTA)
+    br=pw.chromium.launch(args=h.ARGS);U=h.srv(h.PASTA)
     # capas
     a=novo();n=ev(a,N);nv=vivas(a);a.img='sem rede';abre(a);ok('sem internet nenhuma capa é apagada',ev(a,N)==n and vivas(a)==nv,(n,ev(a,N),nv,vivas(a)))
     vis="[...document.querySelectorAll('#main .cv[data-cv]')].filter(e=>e.querySelector('img')).length";x=a.pg.evaluate(vis);a.img='ok';a.pg.evaluate("dispatchEvent(new Event('online'))");a.settle(1000);ok('a internet volta: as capas reaparecem',x==0 and a.pg.evaluate(vis)>0,(x,a.pg.evaluate(vis)))

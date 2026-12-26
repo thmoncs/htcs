@@ -14,7 +14,7 @@ class X(s.A):
                 return r.fulfill(json=[{'k':k[1],'v':v[0]} for k,v in self.sv.rows.items() if k[0]=='snap' and k[1].startswith('dev:')],headers=H)
         return super().route(r)
 with sync_playwright() as pw:
-    br=pw.chromium.launch(args=['--no-sandbox']);sv=s.Srv(50);X.sv=sv;now=int(h.NOW.timestamp()*1000)
+    br=pw.chromium.launch(args=h.ARGS);sv=s.Srv(50);X.sv=sv;now=int(h.NOW.timestamp()*1000)
     dev=lambda i,n,d:sv.rows.__setitem__(('snap','dev:'+i),[{'nome':n,'em':now-d*86400000,'v':'x'},False,'2026-12-01T00:00:00Z'])
     dev('a','iPhone <b>x</b>',2);dev('b','Mac',.1);dev('c','Velho',90)
     a=X(br,h.srv(h.PASTA),{'width':390,'height':844},empty=True);E=a.pg.evaluate

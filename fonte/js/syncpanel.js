@@ -87,13 +87,13 @@ export function drawSync(){
   if(shape!=='on'){
     if(t0)t0.textContent='';box.dataset.f=shape;
     box.innerHTML=HEAD+(shape==='cfg'?'<p class="mu">Falta colocar o endereço e a chave do Supabase no começo do código (SB_URL e SB_KEY).</p>':
-      `<p class="mu">Digite seu código para sincronizar.</p><div class="two"><button data-lock>Digitar código</button></div>${sState?`<p role="status">${esc(sState)}</p>`:''}`);
+      `<p class="mu">Entre com seu e-mail para sincronizar.</p><div class="two"><button data-lock>Entrar</button></div>${sState?`<p role="status">${esc(sState)}</p>`:''}`);
     return;
   }
   const open=isOpen(),n=open?waiting():0,[s,more,ic]=status(n),em=lastSync||mine(OK)?.em;
   if(t0){const x=s==='Sincronizado'?hm(lastSync):s.toLowerCase();if(t0.textContent!==x)t0.textContent=x}
   if(box.dataset.f!=='on'){box.dataset.f='on';
-    box.innerHTML=HEAD+`<p class="mu">O mesmo código em todos os aparelhos mostra o mesmo diário.</p>
+    box.innerHTML=HEAD+`<p class="mu">O mesmo e-mail em todos os aparelhos mostra o mesmo diário.</p>
     <p class="sy-s" role="status"></p><p class="mu sy-m"></p>
     <div class="row"><span class="st">Última sincronização<span class="mu sy-u"></span></span></div>
     <div class="row"><span class="st">Alterações<span class="mu sy-n"></span></span></div>

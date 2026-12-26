@@ -62,8 +62,8 @@ function initApp(){
     if('lock' in d)return showLock();
     if('syncnow' in d){sSet('');return sync()}
     if('logout' in d){
-      if(!await ask('Sair deste aparelho?','Seus dados continuam na nuvem, e o código abre tudo de novo.',{ok:'Sair'}))return;
-      setSess(null);state.shadow=null;sSet('');try{localStorage.removeItem('mbx-lock')}catch(x){}showLock();return}
+      if(!await ask('Sair deste aparelho?','Seus dados continuam na nuvem, e você entra de novo com o seu e-mail.',{ok:'Sair'}))return;
+      setSess(null);state.shadow=null;sSet('');try{for(const k of ['mbx-lock','mbx-erros'])localStorage.removeItem(k)}catch(x){}showLock();return}
     if('autodur' in d){if(!navigator.onLine)return msg('Sem internet agora. Tente de novo depois.');return autoDurations(true)}
     if(d.art){state.album=state.song='';state.artist=d.art;state.limit=60;render();scrollTo(0,0);enter()}
     else if('back' in d){if(state.song)state.song='';else if(state.album)state.album='';else if(state.artist)state.artist='';else if(state.list)state.list='';else if(state.tab==='Buscar')state.sub1='';else if(inB())state.tab='Buscar';const p=PLACE.get(where());if(p){state.limit=p.limit;if(p.tb)OPEN.tb=p.tb}render();if(p)putBack(p);enter()}
@@ -151,7 +151,7 @@ initGestures();
   render();
   setTimeout(()=>autoDurations(),6000);
   // sincroniza ao abrir, ao voltar para o app, quando a internet volta e a cada 30 s com o app aberto
-  // abre sempre na tela de código; a sincronização começa depois de desbloquear
+  // abre sempre na tela de entrada; a sincronização começa depois de desbloquear
   if(sbOn()){showLock();resumeLogin()}
   // outra aba trocou de conta: esta ainda tem os dados da anterior na memória
   addEventListener('storage',e=>{if(e.key==='mbx-owner'&&e.newValue&&e.oldValue!==e.newValue){state.db=null;location.reload()}});

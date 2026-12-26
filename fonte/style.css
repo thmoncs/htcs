@@ -638,7 +638,7 @@ input[type=date]{border-radius:var(--r)}
 #pop.ctx .cm button:active{background:#ffffff14}
 #pop.ctx .cm .ico{flex:none;width:20px;height:20px;stroke-width:1.8;color:#b4b4b4}
 .pi b{color:var(--tx)}
-/* tela de código (estilo desbloqueio do iPhone) */
+/* tela de entrada (estilo desbloqueio do iPhone) */
 #lock{
   position:fixed;
   inset:0;
@@ -649,10 +649,14 @@ input[type=date]{border-radius:var(--r)}
   justify-content:center;
   padding:24px;
   padding-top:max(24px,env(safe-area-inset-top));
+  padding-bottom:max(24px,env(safe-area-inset-bottom));
+  justify-content:safe center;
+  overflow-y:auto;
   -webkit-user-select:none;
   user-select:none;
   background:var(--bg);
 }
+#lock>*{flex-shrink:0}
 #lock .lt{margin-bottom:8px;font:700 34px/1 var(--disp);letter-spacing:-.5px}
 #lock .lm{
   color:var(--mu);
@@ -660,6 +664,7 @@ input[type=date]{border-radius:var(--r)}
   min-height:44px;
   max-width:300px;
   text-align:center;
+  overflow-wrap:anywhere;
   margin-bottom:14px;
 }
 #lock .dt{display:flex;gap:18px;margin-bottom:40px}
@@ -707,7 +712,22 @@ input[type=date]{border-radius:var(--r)}
 /* ===================== Avisos, menu, perguntas e tela de código ===================== */
 #lock .kp .nb{font-size:16px;background:none;font-family:inherit}
 #lock .kp .nb:active{background:none;opacity:.5}
-#lock.shake .dt{animation:sh .4s}
+#lock.shake :is(.dt,.em){animation:sh .4s}
+/* e-mail: mais para o alto, para o teclado do iPhone não cobrir o campo */
+#lock[data-step=email]{justify-content:flex-start;padding-top:max(16vh,calc(env(safe-area-inset-top) + 24px))}
+#lock .em{display:grid;gap:12px;width:100%;max-width:320px;margin-top:10px}
+#lock .em input{width:100%;height:48px;padding:0 18px;border-radius:var(--r);text-align:center;-webkit-user-select:text;user-select:text}
+#lock .em button{height:48px;border-radius:var(--r);background:var(--card2);font-weight:700}
+#lock .la{display:flex;flex-wrap:wrap;justify-content:center;gap:0 20px;min-height:44px;margin-top:18px}
+#lock .la button{min-height:44px;padding:0 6px;border:0;background:none;font-size:14px;color:var(--mu)}
+#lock .la button:disabled{opacity:.6;cursor:default}
+#lock :is(button,input):focus-visible{outline:2px solid #979797;outline-offset:2px}
+@media (max-height:700px){
+  #lock .dt{margin-bottom:22px}
+  #lock .kp{grid-template-columns:repeat(3,66px);gap:8px 26px}
+  #lock .la{margin-top:10px}
+  #lock .kp button{height:66px;width:66px}
+}
 #lock.see{background:none;pointer-events:none}
 #lock.see>*{visibility:hidden}
 .opening #lock .kp{opacity:.25;pointer-events:none}

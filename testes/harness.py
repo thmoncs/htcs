@@ -6,6 +6,8 @@ class H(http.server.SimpleHTTPRequestHandler):
 def srv(d):
     s=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(H,directory=d));threading.Thread(target=s.serve_forever,daemon=True).start();return f'http://localhost:{s.server_port}/index.html'
 PASTA=__import__('os').environ.get('PASTA') or __import__('os').path.join(__import__('os').path.dirname(__import__('os').path.abspath(__file__)),'..','fonte')
+# sem internet de verdade: o que escapar das respostas de mentira (preconnect, envio ao sair) não chega a servidor nenhum
+ARGS=['--no-sandbox','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE localhost , EXCLUDE 127.0.0.1']
 NOW=datetime.datetime(2026,12,25,15,0,0)
 def seed():
     import random;R=random.Random(7);arts=['Artista Um','Banda Dois','BROCKHAMPTONLONGO','Tyler, The Creator','Maria & João','Quarto Nome','Zé Cinco','Fulano, Beltrano & Sicrano']
@@ -50,9 +52,84 @@ SNAP='''()=>{const out=[];const cs=(e,p)=>{const c=getComputedStyle(e,p),o={};fo
   if(!e.children.length)o.t=e.textContent;out.push(o)}return out}'''
 HASH='()=>{const l=('+SNAP+')();let h=5381,g=7;for(const o of l){const t=JSON.stringify(o);for(let i=0;i<t.length;i++){h=(h*33^t.charCodeAt(i))|0}g=(g*31+h)|0}return l.length+"/"+h+"/"+g}'
 COJS='''()=>{const r=new Set();for(const e of document.querySelectorAll('html,body,body *')){const t=['<'+e.tagName.toLowerCase(),...(e.id?['#'+e.id]:[]),...[...e.classList].map(x=>'.'+x)];for(const a of t)for(const b of t)if(a!==b)r.add(a+'|'+b)}return [...r]}'''
+# Contas de mentira: responde aos pedidos de /auth/v1/ como o Supabase. fixo: toda conta vira a mesma (testes que não tratam de login)
+CODIGO='482913'
+def _sha(t):return hashlib.sha256(t.encode()).hexdigest()
+class Auth:
+    def __init__(s,fixo=None):s.fixo=fixo;s.us={};s.log=[];s.ult=None;s.erro={};s.fora=False;s.segura=False;s.semconf=False
+    def conta(s,email,id=None,senha=None):return s.us.setdefault(email,{'id':s.fixo or id or 'conta-'+_sha(email)[:6],'senha':senha,'troca':None})
+    def legado(s,codigo,id): # conta do tempo do código de 4 números: e-mail e senha saem do código
+        url=re.search(r"SB_URL\s*=\s*['\"]([^'\"]+)",open(PASTA+'/js/config.js').read())[1]
+        return s.conta('u'+_sha(f'htcs-email|{url}|{codigo}')[:24]+'@htcs.app',id,_sha(f'htcs-pass|{url}|{codigo}'))
+    def pedidos(s,ini):return [x for x in s.log if x[1].startswith(ini)]
+    def sessao(s,email):
+        i=s.ult=s.us[email]['id'];return 200,{'access_token':i,'refresh_token':'r'+i,'token_type':'bearer','expires_in':999999,'user':{'id':i,'email':email}}
+    def responde(s,q):
+        cam=q.url.split('/auth/v1/')[1];b=json.loads(q.post_data or '{}');s.log.append((q.method,cam,b));e=b.get('email','')
+        if cam=='settings':return 200,{'mailer_autoconfirm':s.semconf}
+        for k,v in s.erro.items():
+            if cam.startswith(k):return v
+        if cam.startswith('otp'):
+            if e not in s.us:
+                if not b.get('create_user',True):return 422,{'code':422,'error_code':'otp_disabled','msg':'Signups not allowed for otp'}
+                s.conta(e)
+            return 200,{}
+        if cam.startswith('verify'):
+            tr=next((k for k,v in s.us.items() if v['troca']==e),None) if b.get('type')=='email_change' else None
+            if b.get('token')!=CODIGO or (tr is None if b.get('type')=='email_change' else e not in s.us):return 403,{'code':403,'error_code':'otp_expired','msg':'Token has expired or is invalid'}
+            if tr:
+                if s.segura:return 200,{'code':200,'msg':'Confirmation link accepted. Please proceed to confirm link sent to the other email'}
+                s.us[e]=s.us.pop(tr);s.us[e]['troca']=None
+            return s.sessao(e)
+        if cam.startswith('user'):
+            i=(q.headers.get('authorization') or '')[7:];m=next((k for k,v in s.us.items() if v['id']==i),None)
+            if not m:return 401,{'code':401,'msg':'invalid JWT'}
+            if e and e!=m:
+                if e in s.us:return 422,{'code':422,'error_code':'email_exists','msg':'A user with this email address has already been registered'}
+                s.us[m]['troca']=e
+            if b.get('password'):s.us[m]['senha']=b['password']
+            return 200,{'id':i,'email':m,'new_email':s.us[m]['troca']}
+        if 'grant_type=refresh' in cam:
+            m=next((k for k,v in s.us.items() if 'r'+v['id']==b.get('refresh_token')),None)
+            return s.sessao(m) if m else (400,{'code':400,'error_code':'refresh_token_not_found','msg':'Invalid Refresh Token: Refresh Token Not Found'})
+        if 'grant_type=password' in cam:
+            if s.fixo:s.conta(e);return s.sessao(e)
+            if e in s.us and s.us[e]['senha'] and s.us[e]['senha']==b.get('password'):return s.sessao(e)
+            return 400,{'code':400,'error_code':'invalid_credentials','msg':'Invalid login credentials'}
+        if cam.startswith('logout'):return 200,{}
+        return 500,{'code':500,'msg':'pedido inesperado: '+cam}
+# Tela de entrada: lê o passo que está na tela e faz o que ele pede
+LOCK="""()=>{const l=document.querySelector('#lock');let e='';try{e=JSON.parse(localStorage.getItem('mbx-sess')).user.email}catch(x){}
+ return {lock:!!l,ask:!!document.querySelector('#ask [type=submit]'),step:l?.dataset.step||'',msg:l?.querySelector('.lm')?.textContent||'',email:e}}"""
+def tecla(a,s):
+    for x in s:a.pg.click(f'#lock [data-pk="{x}"]',timeout=5000)
+def poe_email(a,m):a.pg.fill('#lock form.em input[type=email]',m,timeout=5000);a.pg.click('#lock form.em [type=submit]',timeout=5000)
+def entrar(a,d=1,troca=True,n=20,email=None,pin=None):
+    """Entra na conta do dígito d (d@teste.com, PIN dddddd). Outro diário: troca=True confirma, None para na pergunta.
+    Cada passo é feito uma vez só; se a tela não muda por n voltas, desiste e quem chamou confere o que ficou."""
+    email=email or f'{d}@teste.com';pin=pin or str(d)*6;feitos=set();ant=None;parado=0
+    while parado<n:
+        try:
+            e=a.pg.evaluate(LOCK)
+            if e['ask']:
+                if not troca or 'ask' in feitos:break
+                feitos.add('ask');a.pg.click('#ask [type=submit]',timeout=5000);a.settle(300);continue
+            if not e['lock'] and e['email']:break # sem sessão ainda: a página está recarregando na troca de conta
+            t=(e['lock'],e['step'],e['msg']);parado=0 if t!=ant else parado+1;ant=t;p=e['step']
+            if e['lock'] and p not in feitos:
+                feitos.add(p)
+                if p=='email':poe_email(a,email)
+                elif p=='pin' and e['email']!=email:a.pg.click('#lock [data-lk="email"]',timeout=5000)
+                else:tecla(a,{'codigo':CODIGO,'':str(d)*4,'antigo':str(d)*4}.get(p,pin))
+            a.settle(300)
+        except Exception as x:
+            if not re.search('navigat|context was destroyed|detached',str(x)):raise
+            a.pg.wait_for_load_state();parado+=1
+    a.settle(700)
 class App:
+    fixo='u1'
     def __init__(s,br,url,vp,empty=False,touch=False):
-        s.url=url;s.ctx=br.new_context(viewport=vp,has_touch=touch,locale='pt-BR',timezone_id='America/Sao_Paulo',service_workers='block');s.err=[];s.req=[]
+        s.url=url;s.ctx=br.new_context(viewport=vp,has_touch=touch,locale='pt-BR',timezone_id='America/Sao_Paulo',service_workers='block');s.err=[];s.req=[];s.auth=Auth(s.fixo)
         s.pg=s.ctx.new_page();p=s.pg;p.on('pageerror',lambda e:s.err.append(str(e)[:300]));p.on('console',lambda m:s.err.append(m.text[:200]) if m.type=='error' and 'Failed to load' not in m.text else None)
         p.route('**/*',s.route);p.add_init_script(INIT);p.clock.install(time=NOW);p.clock.set_system_time(NOW)
         s.kv=[]
@@ -60,15 +137,17 @@ class App:
             p.goto(url.replace('index.html','manifest.webmanifest'))
             p.evaluate('''async S=>{const db=await new Promise(ok=>{const r=indexedDB.open('diario-musical',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result)});
               const t=db.transaction('kv','readwrite');for(const k in S)t.objectStore('kv').put(S[k],k);await new Promise(r=>t.oncomplete=r);db.close()}''',SEED)
-        p.goto(url);p.wait_for_selector('#lock .kp')
+        p.goto(url);p.wait_for_selector('#lock')
     def route(s,r):
         u=r.request.url
         if u.startswith('http://localhost'):return r.continue_()
         s.req.append(r.request.method+' '+re.sub(r'it\d+_\d+','CB',u)[:200])
-        h={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*','Access-Control-Expose-Headers':'*'}
+        h={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Methods':'*','Access-Control-Allow-Headers':'*','Access-Control-Expose-Headers':'*'}
         if 'supabase.co' in u:
             if r.request.method=='OPTIONS':return r.fulfill(status=204,headers=h)
-            if '/auth/' in u:return r.fulfill(json={'access_token':'a','refresh_token':'b','expires_in':999999,'user':{'id':'u1','email':'x@y'}},headers=h)
+            if '/auth/' in u:
+                if s.auth.fora:return r.abort('internetdisconnected')
+                st,j=s.auth.responde(r.request);return r.fulfill(status=st,json=j,headers=h)
             if r.request.method=='POST':
                 s.kv.append(r.request.post_data[:100000]);return r.fulfill(status=201,body='',headers=h)
             return r.fulfill(json=[],headers=h)
@@ -81,12 +160,7 @@ class App:
         return r.abort()
     def settle(s,ms=700):
         s.pg.clock.run_for(ms);s.pg.wait_for_timeout(120);s.pg.clock.run_for(100);s.pg.wait_for_timeout(60)
-    def pin(s):
-        for i in range(4):s.pg.click('#lock [data-pk="1"]')
-        for _ in range(12):
-            s.settle(300)
-            if not s.pg.query_selector('#lock'):break
-        s.settle()
+    def pin(s,d=1):entrar(s,d)
     def snap(s):return s.pg.evaluate(SNAP)
 def c(sel):
     def f(a):
@@ -152,7 +226,7 @@ CO=set(json.load(open('co.json'))) if os.path.exists('co.json') else set()
 def run(new,vp,steps=None,shots=None,only=None):
     tot=0;n=0
     with sync_playwright() as pw:
-        br=pw.chromium.launch(args=['--no-sandbox','--use-gl=swiftshader','--enable-unsafe-swiftshader'])
+        br=pw.chromium.launch(args=ARGS+['--use-gl=swiftshader','--enable-unsafe-swiftshader'])
         A=App(br,srv(BASE),vp);B=App(br,srv(new),vp)
         def cmp(name):
             nonlocal tot,n

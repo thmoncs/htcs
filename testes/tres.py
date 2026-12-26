@@ -6,7 +6,7 @@ def do(a,js):a.pg.evaluate(PL%js,None)
 def mem(a):return a.pg.evaluate("async()=>(await import('/js/state.js')).S.plays")
 def disk(a):return a.pg.evaluate(h.STORE)['plays'] or {}
 with sync_playwright() as pw:
-    br=pw.chromium.launch(args=['--no-sandbox']);U=h.srv(h.PASTA);sv=s.Srv(300);D={}
+    br=pw.chromium.launch(args=h.ARGS);U=h.srv(h.PASTA);sv=s.Srv(300);D={}
     class X(s.A):
         off=False
         def route(self,r):
@@ -50,7 +50,7 @@ with sync_playwright() as pw:
                 do(a,f"if('{k}' in S.plays){{{'P.delPlay' if t<.3 else 'P.editPlay'}('{k}'{'' if t<.3 else ',p=>{p[3]=%s}'%json.dumps('r%d'%r+str(R.random()))});{'S.deleted[%s]=1'%json.dumps(k) if t<.3 else ''}}}else P.putPlay('{k}',[1.7e12,'A','volta','D',1,'s'])")
         for a in A:
             if R.random()<.6:a.pg.evaluate(SY)
-        if r==6:M.pg.reload();M.pg.wait_for_selector('#lock .kp');M.pin()
+        if r==6:M.pg.reload();M.pg.wait_for_selector('#lock');M.pin()
     for a in A:a.off=False
     sync(4);c=cl();ok('12 rodadas sorteadas com quedas e reabertura: os três iguais à nuvem',same(),(len(c),[sum(mem(a).get(k)!=c.get(k) for k in {*c,*mem(a)}) for a in A]))
     for a in A:a.err=[e for e in a.err if 'fetch' not in e.lower() and 'conex' not in e.lower()]

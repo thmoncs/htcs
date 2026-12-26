@@ -34,7 +34,7 @@ def wait(a,f,n=120):
         a.pg.clock.run_for(60);a.pg.wait_for_timeout(50)
     return False
 with sync_playwright() as pw:
-    br=pw.chromium.launch(args=['--no-sandbox']);a=A(br,h.srv(h.PASTA),{'width':390,'height':844});a.pin();p=a.pg
+    br=pw.chromium.launch(args=h.ARGS);a=A(br,h.srv(h.PASTA),{'width':390,'height':844});a.pin();p=a.pg
     wait(a,lambda:len([1 for k in KV if k[0]=='plays'])>=1500);s0=p.evaluate(SS);n0=len(s0['plays'])
     p.evaluate("async()=>{(await import('/js/copies.js')).daily()}");wait(a,lambda:p.evaluate(L) and ('snap','cmeta') in KV and KV['snap','cmeta']['v'].get('v'))
     l=p.evaluate(L);ok('cópia automática do dia',len(l)==1 and l[0]['n']==n0,l);m=KV.get(('snap','cmeta'));ok('cópia semanal na nuvem',bool(m and m['v']['v']),m and m['v'])
