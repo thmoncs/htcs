@@ -62,7 +62,15 @@ with sync_playwright() as pw:
             a=A(br,U,VP,empty=True);a.auth=t;A.C=C;passo(a,'email');h.poe_email(a,M);r=passo(a,'conta')
             if i==1:
                 m=L(a)['msg'];k=len(t.pedidos('token'));h.tecla(a,'222222');ate(a,lambda:len(t.pedidos('token'))>k);msg_nova(a,m);a.settle(500);ok('números antigos não entram em outro aparelho',L(a)['step']=='conta' and not L(a)['email'],L(a))
-            h.tecla(a,'333333');r=aberto(a) and r;ate(a,lambda:len(plays(a))==len(P0));ok(f'aba anônima, {i}ª vez: abre com e-mail e 6 números, sem mandar e-mail',r and plays(a)==P0 and len(t.pedidos('otp'))==n,(L(a),len(plays(a))));a.ctx.close()
+            a.settle(300);h.tecla(a,'333333');r=aberto(a) and r;ate(a,lambda:len(plays(a))==len(P0));ok(f'aba anônima, {i}ª vez: abre com e-mail e 6 números, sem mandar e-mail',r and plays(a)==P0 and len(t.pedidos('otp'))==n,(L(a),len(plays(a))))
+            if i==2:
+                r=ate(a,lambda:a.pg.query_selector('#msg [data-meulink]'))
+                if r:a.pg.click('#msg [data-meulink]')
+                F=a.pg.url;ok('oferece o favorito com a conta',bool(r) and '#conta=' in F and '@' not in F and '333333' not in F,F)
+            a.ctx.close()
+        a=A(br,F,VP,empty=True);a.auth=t;A.C=C;k=len(t.log);r=passo(a,'conta');e=L(a);ok('pelo favorito, a aba anônima pede só os 6 números, e não abre sem eles',r and M in e['msg'] and e['lock'] and not e['email'] and len(t.log)==k,(e,t.log[k:]))
+        h.tecla(a,'333333');r=aberto(a);ate(a,lambda:len(plays(a))==len(P0));ok('e abre o diário inteiro, sem mandar e-mail',r and plays(a)==P0 and len(t.pedidos('otp'))==n,(L(a),len(plays(a))));a.ctx.close()
+        a=A(br,U+'#conta=%%%',VP,empty=True);a.auth=t;ok('favorito estragado: volta a pedir o e-mail',passo(a,'email'),L(a));a.ctx.close()
     def antigo():
         ID='conta-antiga';A.C={ID:s.Srv(50)};A.sv=A.C[ID];a=A(br,U,VP,empty=True);t=a.auth;c=t.legado('1234',ID);velha=c['senha'];mv=next(iter(t.us))
         K={k[1]:v[0] for k,v in A.C[ID].rows.items()}

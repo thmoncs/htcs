@@ -14,7 +14,7 @@ import {unsent, wipeAll} from './plays.js';
 import {S, state} from './state.js';
 import {getKV, loadPrefs, queueSync, snapOpen, sync, updSyncBox} from './sync.js';
 import {ask, askEnd} from './ui.js';
-import {$, nOf, sleep} from './utils.js';
+import {$, msg, nOf, sleep} from './utils.js';
 
 export let sess=null;
 try{sess=JSON.parse(localStorage.getItem('mbx-sess'))}catch(e){}
@@ -98,6 +98,19 @@ async function makeLock(code,salt=toHex(crypto.getRandomValues(new Uint8Array(16
   return 'v2:'+salt+':'+toHex(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:Uint8Array.from(salt.match(/../g),x=>parseInt(x,16)),iterations:100000},k,256));
 }
 
+// Favorito com a conta (#conta=…): a aba anônima esquece tudo, então é ele que lembra o e-mail. Essa parte do endereço não vai para o servidor
+// e nunca abre nada sozinha: os 6 números continuam sendo pedidos
+const inLink=()=>{try{const x=location.hash.match(/^#conta=([\w-]+)$/)?.[1],m=x&&new TextDecoder().decode(Uint8Array.from(atob(x.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))).toLowerCase();
+  return m&&m.length<255&&/^[^\s@]+@[^\s@]+$/.test(m)&&!isOld(m)?m:''}catch(e){return ''}};
+export const canLink=()=>!!sess&&!isOld(sess.user.email);
+export function myLink(){
+  if(!canLink())return;
+  const x=btoa(String.fromCharCode(...new TextEncoder().encode(sess.user.email))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+  history.replaceState(null,'','#conta='+x);msg('Agora salve esta página nos favoritos. Abrindo por ele, só pede os 6 números.');
+}
+// quem digitou o e-mail num aparelho vazio (é o caso da aba anônima) fica sabendo do favorito
+function tellLink(){msg('Para não digitar o e-mail na próxima vez:');$('#msg').insertAdjacentHTML('beforeend','<button type="button" data-meulink>Criar favorito</button>')}
+
 export function showLock(t=''){
   if(!sbOn())return;
   if(!$('#lock')){
@@ -111,7 +124,7 @@ export function showLock(t=''){
     document.body.append(l);for(const q of ['#view','#bar'])$(q).inert=true; // atrás da entrada, nada recebe foco nem é lido
   }
   closeMenu();askEnd?.(false);if(BN){BN.wait=false;banShow(BN.old);banClose()}swStop();pend=mig=null;forgot=false;document.body.style.overflow='hidden';
-  const v=ls('mbx-lock');step(!sess||!v?'email':v.startsWith('v2:')?'pin':'antigo',t);
+  const v=ls('mbx-lock'),m=inLink();if(m&&(!sess||!v))mail=m;step(!sess||!v?m?'conta':'email':v.startsWith('v2:')?'pin':'antigo',t);
 }
 
 function step(s,t=''){
@@ -203,7 +216,7 @@ async function byAccount(code){
   lockMsg('Conferindo…');let j;
   try{j=await auth('token?grant_type=password',{email:mail,password:await passOf(mail,code)})}
   catch(e){if(e.status===400)return shake('E-mail ou números errados. Se é a sua primeira vez, ou se esqueceu, toque em “Primeira vez ou esqueci os números”.');throw e}
-  return unlocked(j,await makeLock(code));
+  const tell=!ALL.length&&inLink()!==mail;await unlocked(j,await makeLock(code));if(tell&&!$('#lock'))tellLink();
 }
 
 function sendCode(email){
