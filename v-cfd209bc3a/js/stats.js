@@ -142,7 +142,7 @@ export function statIdx(kind){
 // vem da biblioteca do Apple Music, do maior play com 30 s ou mais, ou do que foi preenchido (Deezer ou à mão, em S.len)
 export function durMap(){if(state.DUR)return state.DUR;const m=new Map();
   for(const {p,mx} of tally(ALLX))if(mx){const k=skn(p);m.set(k,Math.max(mx,m.get(k)||0))}
-  for(const k in S.len)if(S.len[k]>0)m.set(k,S.len[k]);
+  for(const k in S.len)if(S.len[k]>0)m.set(k,+S.len[k]);
   // estimativa (duração média) só para as que não existem em lugar nenhum
-  for(const k in S.lest)if(S.lest[k]>0&&!m.has(k))m.set(k,S.lest[k]);
+  for(const k in S.lest)if(S.lest[k]>0&&!m.has(k))m.set(k,+S.lest[k]);
   return state.DUR=m}

@@ -4,13 +4,13 @@ import {putBack, scrolls} from './navigation.js';
 import {pinKey} from './auth.js';
 import {BN, banClose, banShow} from './cover-editor.js';
 import {cover} from './covers.js';
-import {ALLX, LIB, aNm, addPlay, albKey, artKey, artName, artistsOf, baseTitle, group, matcher, rebuild, rebuildDelta, skn, songKey} from './library.js';
+import {ALLX, LIB, aNm, addPlay, albKey, artKey, artK, artName, artistsOf, baseTitle, group, matcher, rebuild, rebuildDelta, skn, songKey} from './library.js';
 import {inList, lcount, lsCard} from './lists.js';
 import {render} from './screens.js';
 import {delPlay} from './plays.js';
 import {S, state} from './state.js';
 import {durMap, statIdx} from './stats.js';
-import {save} from './sync.js';
+import {save, told} from './sync.js';
 import {ask} from './ui.js';
 import {$, calm, esc, msg, norm, num} from './utils.js';
 
@@ -78,15 +78,15 @@ export async function logNow(kind,k){
     t-=Math.max(1000,dm.get(o.k)||0);
   }
   if(!add.length)return;
-  lastLog=add;await refreshPlays(add.map(k=>S.plays[k]));
-  msg(kind==='album'?`Álbum registrado: ${aNm(k,hits[0][3])} (${num(add.length)} ${add.length>1?'plays':'play'}).`:`Play registrado: ${baseTitle(hits[0][2])}.`);
+  lastLog=add;const ok=await refreshPlays(add.map(k=>S.plays[k]));
+  if(!told(ok,kind==='album'?`Álbum registrado: ${aNm(k,hits[0][3])} (${num(add.length)} ${add.length>1?'plays':'play'}).`:`Play registrado: ${baseTitle(hits[0][2])}.`))return;
   $('#msg').insertAdjacentHTML('beforeend','<button type="button" data-undo>Desfazer</button>');
 }
 
 // salva e redesenha sem perder a posição da lista
 async function refreshPlays(added=[],removed=[]){
   rebuildDelta(added,removed);const p=scrolls();render();putBack(p);
-  await save('plays');
+  return save('plays');
 }
 
 export async function deleteItem(kind,k){
@@ -103,10 +103,10 @@ export async function deleteItem(kind,k){
   if(n>=20)await safetyCopy('antes de excluir '+(kind==='artist'?'um artista':kind==='album'?'um álbum':'uma música'));
   for(const [key,p] of hits){delPlay(key);if(p[5]!=='m')S.deleted[key]=1}
   for(const p of libHits){delete S.lib[p[7]];S.deleted[p[7]]=1}
-  if(kind==='artist'){delete S.artists['$'+k];if(state.artist===k)state.artist=''}
+  if(kind==='artist'){for(const x in S.artists)if(artK(x.slice(1))===artK(k))delete S.artists[x];if(state.artist===k)state.artist=''}
   if(kind==='album'&&state.album===k)state.album='';
   if(kind==='song'&&state.song===k)state.song='';
-  rebuild();await save('plays','deleted','artists','lib');render();msg(`Excluído: ${name}.`);
+  rebuild();const ok=await save('plays','deleted','artists','lib');render();told(ok,`Excluído: ${name}.`);
 }
 
 /* ---------- eventos ---------- */
@@ -132,6 +132,6 @@ export function initMenu(){
   document.addEventListener('click',async e=>{
     if(!e.target.closest('[data-undo]'))return;
     const out=lastLog.map(k=>S.plays[k]).filter(Boolean);for(const key of lastLog)delPlay(key);
-    lastLog=[];await refreshPlays([],out);msg('Play desfeito.');
+    lastLog=[];told(await refreshPlays([],out),'Play desfeito.');
   });
 }

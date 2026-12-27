@@ -4,7 +4,7 @@ import {rest, sess} from './auth.js';
 import {sparql} from './catalog.js';
 import {sbOn} from './config.js';
 import {CC, GCC, KLIST} from './data/countries.js';
-import {ALLX, G, akn, albArt, albKey, artistsOf, group, splitArtists, tally} from './library.js';
+import {ALLX, G, akn, albArt, albKey, group, splitRaw, tally} from './library.js';
 import {S, state} from './state.js';
 import {save} from './sync.js';
 import {caseVariants, cleanName, lzName, norm, sleep} from './utils.js';
@@ -58,7 +58,7 @@ export function albFacts(){
   for(const {p} of tally(ALLX)){if(!p[3])continue;const id=p[1]+'\u0001'+p[2]+'\u0001'+p[3];if(seen.has(id))continue;seen.add(id);
     const k=akn(p);let o=by.get(k);if(!o)by.set(k,o={ar:new Map(),cc:new Map(),n:0});o.n++;
     const c=genCC(G.get(norm(p[1]+'|'+p[2]))||S.genre[k]);if(c)o.cc.set(c,(o.cc.get(c)||0)+1);
-    for(const a of artistsOf(p)){o.ar.set(a.k,(o.ar.get(a.k)||0)+1);
+    for(const a of splitRaw(p[1])){o.ar.set(a.k,(o.ar.get(a.k)||0)+1);
       let b=br.get(a.k);if(!b)br.set(a.k,b={n:0,cc:new Map()});b.n++;if(c)b.cc.set(c,(b.cc.get(c)||0)+1)}}
   return abC={all:ALLX,by,br};
 }
@@ -121,7 +121,7 @@ const geoTodo=v=>v===undefined||v===0||(Array.isArray(v)&&v[2]!==2); // nunca bu
 export async function geoFill(){
   if(geoBusy||geoSeen===ALLX||!ALLX.length||!navigator.onLine)return;geoSeen=ALLX;
   const seen=new Set(),todo=[],add=a=>{if(seen.has(a.k)||NOART.test(a.k))return;seen.add(a.k);if(geoTodo(S.geo[a.k]))todo.push(a.n)};
-  const L=group(ALLX,albKey);for(const o of L)splitArtists(albArt(o.p)).forEach(add);
+  const L=group(ALLX,albKey);for(const o of L)splitRaw(albArt(o.p)).forEach(add);
   if(!todo.length)return;
   geoBusy=true;let ok=0,fails=0;
   const one=n=>[cleanName(n)].filter(Boolean),more=n=>caseVariants(cleanName(n)).filter(v=>v!==cleanName(n));

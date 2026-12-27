@@ -102,7 +102,8 @@ function durHTML(min){
   return '<div class="dur">'+parts.map(([n,u])=>`<span><b>${num(n)}</b><i class="un">${u}</i></span>`).join('')+'</div>';
 }
 
-export const parseTime=s=>{if(/^\s*\d{1,2}\s*$/.test(s||'')&&+s<=20)s=s+':00';const a=String(s||'').trim().replace(/[,.]/g,':').split(':').map(Number);return a.some(n=>!(n>=0))?0:a.reduce((t,n)=>t*60+n,0)*1000};
+// o teclado de números do iPhone não tem ":", então 345 é 3:45 e 1230 é 12:30
+export const parseTime=s=>{if(/^\s*\d{1,2}\s*$/.test(s||'')&&+s<=20)s=s+':00';if(/^\s*\d{3,4}\s*$/.test(s||''))s=String(s).trim().replace(/(\d\d)$/,(m,x)=>+x<60?':'+x:':?');const a=String(s||'').trim().replace(/[,.]/g,':').split(':').map(Number);return a.some(n=>!(n>=0))?0:a.reduce((t,n)=>t*60+n,0)*1000};
 
 export const nOf=(n,um,mais)=>`${num(n)} ${n===1?um:mais}`;
 

@@ -11,7 +11,7 @@ import {NOART} from './places.js';
 import {render} from './screens.js';
 import {find} from './search.js';
 import {S, state} from './state.js';
-import {save} from './sync.js';
+import {save, told} from './sync.js';
 import {$, calm, esc, msg, okImg} from './utils.js';
 
 /* ---------- trocar o fundo desfocado (só ele; a foto e a capa continuam as mesmas) ---------- */
@@ -90,13 +90,13 @@ async function cpSet(k,u,first,hand){
   if(hand)S.cfg['cm|'+k]=1;else delete S.cfg['cm|'+k];
   if(u)S.covers[k]=u;else delete S.covers[k];
   if(first&&first!==u)S.cfg['co|'+k]=first;else delete S.cfg['co|'+k];
-  S.cvx[k]=1;cvMiss.delete(k);mosaico.fresh();const p=scrolls();render();putBack(p);await save('covers','cvx','cfg');
+  S.cvx[k]=1;cvMiss.delete(k);mosaico.fresh();const p=scrolls();render();putBack(p);return save('covers','cvx','cfg');
 }
 
 async function cpPick(u){
   const {k,own,first}=state.CP;closeMenu();if(u===own)return;
-  cpOld={k,own,first,hand:!!S.cfg['cm|'+k]};await cpSet(k,u,first||own,u!==first);
-  msg('Capa trocada.');$('#msg').insertAdjacentHTML('beforeend','<button type="button" data-undoc>Desfazer</button>');
+  cpOld={k,own,first,hand:!!S.cfg['cm|'+k]};const ok=await cpSet(k,u,first||own,u!==first);
+  if(told(ok,'Capa trocada.'))$('#msg').insertAdjacentHTML('beforeend','<button type="button" data-undoc>Desfazer</button>');
 }
 
 /* ---------- eventos ---------- */
@@ -112,7 +112,7 @@ export function initCoverEditor(){
     if('borig' in d){BN.sel='';banShow('');return banList()}
     if('bcancel' in d){banShow(BN.old);return banClose()}
     if('bsave' in d){const {id,sel,own}=BN;if(sel&&sel!==own)S.ban[id]=sel;else delete S.ban[id];
-      banShow(S.ban[id]||'');banClose();await save('ban');msg('Banner salvo.')}
+      banShow(S.ban[id]||'');banClose();told(await save('ban'),'Banner salvo.')}
   });
-  document.addEventListener('click',async e=>{if(!e.target.closest('[data-undoc]')||!cpOld)return;const o=cpOld;cpOld=null;await cpSet(o.k,o.own,o.first,o.hand);msg('Capa de antes de volta.')});
+  document.addEventListener('click',async e=>{if(!e.target.closest('[data-undoc]')||!cpOld)return;const o=cpOld;cpOld=null;told(await cpSet(o.k,o.own,o.first,o.hand),'Capa de antes de volta.')});
 }

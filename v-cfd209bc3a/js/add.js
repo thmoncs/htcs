@@ -2,7 +2,7 @@
 import {PL_RE, itunes, playlistFromLink, soundcloud, spotifyTitle} from './catalog.js';
 import {addPlay, baseTitle, rebuild, songKey} from './library.js';
 import {S} from './state.js';
-import {save} from './sync.js';
+import {save, told} from './sync.js';
 import {ask} from './ui.js';
 import {$, esc, fmtTime, msg, norm, num, parseTime} from './utils.js';
 
@@ -27,36 +27,50 @@ let found=[];
 
 export async function search(form){
   const box=$('#found');box.textContent='Procurando…';
+  // busca nova invalida a anterior: resposta velha não mexe mais na tela
+  const my=search.n=(search.n||0)+1,live=()=>my===search.n;
+  const row=(x,i)=>{const song=!!x.trackName;
+      return `<div class="row" style="align-items:center"><img src="${esc(x.artworkUrl60)}" alt="" width="48" height="48"><span style="flex:1">${esc(song?x.trackName:x.collectionName)}<div class="mu">${esc(x.artistName)}${song&&x.collectionName?' · '+esc(x.collectionName):''}${x.scTracks?' · playlist com '+num(x.scTracks.length)+' faixas':''}${x.trackTimeMillis?' · '+fmtTime(x.trackTimeMillis):''}${x.partial?`<div>Só deu para ler ${num(x.scTracks.length)} de ${num(x.scTracks.length+x.partial)} faixas.</div>`:''}${x.missing?`<div>Não deu para ler ${x.missing>1?'as faixas nas posições':'a faixa na posição'} ${x.missingPos.join(', ')} da playlist. Adicione à mão se quiser.</div>`:''}</div></span><button type="button" data-pick="${i}">${x.scTracks?'Adicionar as músicas':song?'Ouvi':'Já ouvi'}</button></div>`};
   try{
     const q=form.q.value.trim();
     const link=q.match(/music\.apple\.com\/([a-z]{2})\/(album|song)\/(?:[^/?]+\/)?(\d+)(?:\?(?:.*&)?i=(\d+))?/i);
     const sc=q.match(/https?:\/\/(?:www\.|m\.|on\.)?soundcloud\.com\/\S+/i);
     const pl=q.match(PL_RE);
-    let fromSpotify=false;
+    let fromSpotify=false,list=[];
     if(pl){
       box.textContent='Lendo a playlist…';
-      found=[await playlistFromLink(pl[0])];
+      list=[await playlistFromLink(pl[0])];
     }else if(sc){
-      found=[await soundcloud(sc[0])];
+      list=[await soundcloud(sc[0],live)];
     }else if(link){
-      found=(await itunes('lookup',{id:link[4]||link[3],country:link[1]})).filter(x=>x.collectionName);
+      list=(await itunes('lookup',{id:link[4]||link[3],country:link[1]},{now:true})).filter(x=>x.collectionName);
     }else{
-      // procura na loja do Brasil e na dos EUA e junta sem repetir
+      // procura na loja do Brasil e na dos EUA e junta sem repetir: mostra a que chegar primeiro e põe a outra no fim
       // link do Spotify: só dá para ler o nome (o artista não vem), então procura esse nome no catálogo
       let termo=q,entity=form.kind.value;
       const sp=q.match(/open\.spotify\.com\/(?:intl-[a-z-]+\/)?(track|album)\/[A-Za-z0-9]+/i);
       if(sp){
-        termo=await spotifyTitle('https://'+sp[0]);entity=sp[1].toLowerCase()==='track'?'song':'album';
+        termo=await spotifyTitle('https://'+sp[0]);if(!live())return;entity=sp[1].toLowerCase()==='track'?'song':'album';
         form.kind.value=entity;fromSpotify=true;box.textContent='Procurando “'+termo+'”…';
       }
-      const r=await Promise.allSettled(['BR','US'].map(country=>itunes('search',{term:termo,entity,media:'music',country,limit:50})));
+      const seen=new Set();let shown=0;
+      const r=await Promise.allSettled(['BR','US'].map(async country=>{
+        const got=await itunes('search',{term:termo,entity,media:'music',country,limit:50},{now:true});
+        if(!live())return;
+        const more=got.filter(x=>{const id=x.trackId||x.collectionId;return !seen.has(id)&&seen.add(id)});
+        if(!more.length)return;
+        // só acrescenta: os botões que já estão na tela guardam a posição em found
+        if(!shown){found=[];box.innerHTML=fromSpotify?'<div class="mu">Pelo link do Spotify só dá para saber o nome. Confira o artista antes de escolher.</div>':''}
+        found.push(...more);
+        box.insertAdjacentHTML('beforeend',more.map((x,i)=>row(x,shown+i)).join(''));
+        shown=found.length;
+      }));
+      if(!live()||shown)return;
       if(r.every(x=>x.status==='rejected'))throw r[0].reason;
-      const seen=new Set();
-      found=r.flatMap(x=>x.value||[]).filter(x=>{const id=x.trackId||x.collectionId;return !seen.has(id)&&seen.add(id)});
     }
-    box.innerHTML=(fromSpotify&&found.length?'<div class="mu">Pelo link do Spotify só dá para saber o nome. Confira o artista antes de escolher.</div>':'')+found.map((x,i)=>{const song=!!x.trackName;
-      return `<div class="row" style="align-items:center"><img src="${esc(x.artworkUrl60)}" alt="" width="48" height="48"><span style="flex:1">${esc(song?x.trackName:x.collectionName)}<div class="mu">${esc(x.artistName)}${song&&x.collectionName?' · '+esc(x.collectionName):''}${x.scTracks?' · playlist com '+num(x.scTracks.length)+' faixas':''}${x.trackTimeMillis?' · '+fmtTime(x.trackTimeMillis):''}${x.partial?`<div>Só deu para ler ${num(x.scTracks.length)} de ${num(x.scTracks.length+x.partial)} faixas.</div>`:''}${x.missing?`<div>Não deu para ler ${x.missing>1?'as faixas nas posições':'a faixa na posição'} ${x.missingPos.join(', ')} da playlist. Adicione à mão se quiser.</div>`:''}</div></span><button type="button" data-pick="${i}">${x.scTracks?'Adicionar as músicas':song?'Ouvi':'Já ouvi'}</button></div>`}).join('')||'Nada encontrado.';
-  }catch(e){box.textContent=e.message}
+    if(!live())return;
+    found=list;box.innerHTML=found.map(row).join('')||'Nada encontrado.';
+  }catch(e){if(live())box.textContent=e.message}
 }
 
 export async function pick(i){
@@ -73,7 +87,7 @@ export async function pick(i){
   }
   if(!x.trackName||x.wrapperType==='collection')return addAlbum(x,t);
   if(!addPlay(`m|${t}|${norm(ar)}|${norm(x.trackName)}`,t,ar,x.trackName,al,x.trackTimeMillis,'m'))return msg('Essa já está registrada nesse horário.');
-  rebuild();await save('plays');msg(`Adicionada: ${x.trackName}, de ${ar}.`);
+  rebuild();told(await save('plays'),`Adicionada: ${x.trackName}, de ${ar}.`);
 }
 
 // playlist (SoundCloud, Apple Music ou Spotify): cada faixa entra como música, com o álbum quando vier, e com a capa dela
@@ -85,8 +99,7 @@ async function addScTracks(x,t){
     const k=y.album?norm(y.artist+'|'+y.album):norm(songKey([0,y.artist,y.title]));
     if(!S.covers[k]&&/^https:\/\/[^'"()\s]+$/.test(y.art))S.covers[k]=y.art;
   });
-  rebuild();await save('plays','covers');
-  msg(n?`Playlist adicionada: ${num(n)} ${n>1?'músicas':'música'}${x.missing?` (ficou de fora: posição ${x.missingPos.join(', ')} da playlist)`:''}.`:'Essas músicas já estão registradas nesse horário.');
+  rebuild();told(await save('plays','covers'),n?`Playlist adicionada: ${num(n)} ${n>1?'músicas':'música'}${x.missing?` (ficou de fora: posição ${x.missingPos.join(', ')} da playlist)`:''}.`:'Essas músicas já estão registradas nesse horário.');
 }
 
 async function addAlbum(x,t){
@@ -94,15 +107,14 @@ async function addAlbum(x,t){
   msg('Adicionando o álbum…');
   let tracks=[];
   if(x.collectionId)for(const country of ['BR','US']){
-    try{tracks=(await itunes('lookup',{id:x.collectionId,entity:'song',country,limit:200})).filter(y=>y.trackName)}catch(e){return msg(e.message)}
+    try{tracks=(await itunes('lookup',{id:x.collectionId,entity:'song',country,limit:200},{now:true})).filter(y=>y.trackName)}catch(e){return msg(e.message)}
     if(tracks.length)break;
   }
   // sem lista de faixas (ex.: playlist do SoundCloud): registra o álbum como um item só
   if(!tracks.length)tracks=[{trackName:al,trackTimeMillis:x.trackTimeMillis}];
   let n=0;
   tracks.forEach((y,i)=>{n+=addPlay(`m|${t+i*1000}|${norm(ar)}|${norm(y.trackName)}`,t+i*1000,ar,y.trackName,al,y.trackTimeMillis,'m')});
-  rebuild();await save('plays');
-  msg(n?`Álbum adicionado: ${al} (${n} ${n>1?'músicas':'item'}).`:'Esse álbum já está registrado nesse horário.');
+  rebuild();told(await save('plays'),n?`Álbum adicionado: ${al} (${n} ${n>1?'músicas':'item'}).`:'Esse álbum já está registrado nesse horário.');
 }
 
 /* ---------- eventos ---------- */
@@ -114,10 +126,11 @@ export function initAdd(){
     const f=Object.fromEntries(new FormData(e.target)),t=new Date(f.t).getTime();
     if(t>Date.now()+6e4)return msg('Essa data ainda não chegou. Confira o dia e a hora.');
     const ar=f.ar.trim(),tr=f.tr.trim();
-    if(f.dur&&f.dur.trim()&&!parseTime(f.dur))return msg('Duração inválida. Use minutos:segundos, por exemplo 3:45.');
-    if(!addPlay(`m|${t}|${norm(ar)}|${norm(tr)}`,t,ar,tr,f.al.trim(),parseTime(f.dur),'m'))return msg('Essa já está registrada, ou falta preencher algo.');
-    rebuild();await save('plays');
+    const ms=parseTime(f.dur);
+    if(f.dur&&f.dur.trim()&&!ms)return msg('Duração inválida. Digite minutos e segundos: 345 ou 3:45.');
+    if(!addPlay(`m|${t}|${norm(ar)}|${norm(tr)}`,t,ar,tr,f.al.trim(),ms,'m'))return msg('Essa já está registrada, ou falta preencher algo.');
+    rebuild();const ok=await save('plays');
     e.target.tr.value='';e.target.dur.value='';e.target.tr.focus();
-    msg(`Adicionada: ${tr}, de ${ar}.`);
+    told(ok,`Adicionada: ${tr}, de ${ar}${ms?` (${fmtTime(ms)})`:''}.`);
   });
 }

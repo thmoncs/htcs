@@ -6,16 +6,36 @@ import {$, okImg, sleep} from './utils.js';
 // busca no catálogo da Apple (JSONP, o formato que a documentação deles indica para páginas)
 let calls=0;
 
-let itLast=0,itChain=Promise.resolve();
+// a Apple aceita uns 20 pedidos por minuto: no máximo 18 em 60 s, somando tudo.
+// Pedido da pessoa ({now:true}) sai na hora; o de fundo sai um por vez, a cada 3,3 s, e deixa 4 vagas livres para ela
+const IT_WIN=60000,IT_MAX=18,IT_BG=14;
 
-export function itunes(path,params){
-  const run=itChain.then(async()=>{
-    const w=itLast+3300-Date.now();if(w>0)await sleep(w);
-    itLast=Date.now();
-    return (await jsonp(`https://itunes.apple.com/${path}`,params)).results||[];
+let itSent=[],itFast=[],itSlow=[],itBusy=false,itBgLast=-Infinity,itTimer;
+
+export function itunes(path,params,{now=false}={}){
+  return new Promise((ok,fail)=>{
+    (now?itFast:itSlow).push({path,params,ok,fail,at:performance.now()});
+    itPump();
   });
-  itChain=run.catch(()=>{});
-  return run;
+}
+
+function itPump(){
+  clearTimeout(itTimer);
+  for(;;){
+    const t=performance.now(),bg=itBusy?null:itSlow[0];
+    itSent=itSent.filter(x=>t-x<IT_WIN);
+    const n=itSent.length,free=max=>n<max?0:itSent[n-max]+IT_WIN-t; // quanto falta para abrir vaga
+    const late=bg&&t-Math.max(itBgLast,bg.at)>=IT_WIN; // fundo parado há 1 min: passa um na frente
+    const fast=itFast.length&&!late;
+    if(!fast&&!bg)return;
+    const w=fast||late?free(IT_MAX):Math.max(free(IT_BG),n?itSent[n-1]+3300-t:0);
+    if(w>0){itTimer=setTimeout(itPump,w);return}
+    const r=(fast?itFast:itSlow).shift();
+    itSent.push(t);
+    if(!fast){itBusy=true;itBgLast=t}
+    jsonp(`https://itunes.apple.com/${r.path}`,r.params).then(j=>r.ok(j.results||[])).catch(r.fail)
+      .finally(()=>{if(!fast){itBusy=false;itPump()}});
+  }
 }
 
 // capas exatas pelo código das músicas: até 150 num pedido só. Devolve {código: endereço} ou null se a Apple não respondeu
@@ -145,7 +165,7 @@ async function scTracks(w,call,onProgress){
     missingPos:[...failed].sort((a,b)=>a-b).map(i=>i+1)};
 }
 
-export async function soundcloud(link){
+export async function soundcloud(link,live=()=>true){
   const isSet=/\/sets\//.test(link),auto=/\/discover\/sets\//.test(link);
   let j=null;
   try{j=await jsonp('https://soundcloud.com/oembed',{format:'js',url:link})}
@@ -162,7 +182,7 @@ export async function soundcloud(link){
   if(isSet){
     // playlist: cada faixa vira uma música separada
     const box=$('#found');
-    const r=await scLoad(link,(a,b)=>{box.textContent=`Lendo a playlist… ${a} de ${b} faixas`});
+    const r=await scLoad(link,(a,b)=>{if(live())box.textContent=`Lendo a playlist… ${a} de ${b} faixas`});
     if(!r.tracks?.length)throw new Error(auto
       ?'O SoundCloud não deixou ler essa playlist automática (Playback, mixes do Discover). Copie as faixas para uma playlist sua comum e use o link dela.'
       :'Não consegui ler as faixas dessa playlist. Se ela for privada, use o link de compartilhamento dela (o que tem /s-… no final).');

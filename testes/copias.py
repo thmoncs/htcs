@@ -35,10 +35,14 @@ def wait(a,f,n=120):
     return False
 with sync_playwright() as pw:
     br=pw.chromium.launch(args=h.ARGS);a=A(br,h.srv(h.PASTA),{'width':390,'height':844});a.pin();p=a.pg
+    def diaria(): # daily() desiste (false) se pegar uma sincronização no meio: tenta de novo
+        for _ in range(20):
+            if p.evaluate("async()=>await (await import('/js/copies.js')).daily()"):return
+            a.settle(500)
     wait(a,lambda:len([1 for k in KV if k[0]=='plays'])>=1500);s0=p.evaluate(SS);n0=len(s0['plays'])
     p.evaluate("async()=>{(await import('/js/copies.js')).daily()}");wait(a,lambda:p.evaluate(L) and ('snap','cmeta') in KV and KV['snap','cmeta']['v'].get('v'))
     l=p.evaluate(L);ok('cópia automática do dia',len(l)==1 and l[0]['n']==n0,l);m=KV.get(('snap','cmeta'));ok('cópia semanal na nuvem',bool(m and m['v']['v']),m and m['v'])
-    p.evaluate("async()=>{await (await import('/js/copies.js')).daily()}");ok('não repete no mesmo dia',len(p.evaluate(L))==1)
+    diaria();ok('não repete no mesmo dia',len(p.evaluate(L))==1)
     # estraga o diário: apaga 700, muda 1, cria 1, apaga listas
     p.evaluate("async()=>{const {S}=await import('/js/state.js'),P=await import('/js/plays.js'),l=await import('/js/library.js'),y=await import('/js/sync.js');const k=Object.keys(S.plays);k.slice(0,700).forEach(x=>P.delPlay(x));P.putPlay(k[800],[...S.plays[k[800]].slice(0,2),'Mudada',...S.plays[k[800]].slice(3)]);P.putPlay('m|1|z',[1.6e12,'N','N','',1,'m']);S.lists={};l.rebuild();await y.save('plays','lists')}");a.settle(3000)
     ok('diário estragado',len(p.evaluate(SS)['plays'])==n0-699)
@@ -66,8 +70,8 @@ with sync_playwright() as pw:
     g=ver();ok('verificação: acha 1 play perdido no banco',g.startswith('Problema'),g)
     # lembrete e troca de conta
     p.evaluate("()=>{for(const k of ['htcs-bk','htcs-bk-1','htcs-bk-aviso'])localStorage.removeItem(k)}");KV.pop(('snap','bk'),None)
-    p.evaluate("()=>{localStorage.setItem('htcs-bk',Date.now()-40*864e5);localStorage.removeItem('htcs-bk-aviso');document.querySelector('#msg').textContent=''}");p.evaluate("async()=>{await (await import('/js/copies.js')).daily()}");g=p.evaluate(G);ok('lembrete de backup antigo','40 dias' in g,g)
-    p.evaluate("()=>{document.querySelector('#msg').textContent=''}");p.evaluate("async()=>{await (await import('/js/copies.js')).daily()}");ok('não insiste',p.evaluate(G)=='')
+    p.evaluate("()=>{localStorage.setItem('htcs-bk',Date.now()-40*864e5);localStorage.removeItem('htcs-bk-aviso');document.querySelector('#msg').textContent=''}");diaria();g=p.evaluate(G);ok('lembrete de backup antigo','40 dias' in g,g)
+    p.evaluate("()=>{document.querySelector('#msg').textContent=''}");diaria();ok('não insiste',p.evaluate(G)=='')
     ok('datas do backup ficam na conta',KV['snap','bk']['v']['d'][0]>0)
     p.evaluate("async()=>{await (await import('/js/copies.js')).wipeCopies()}");ok('trocar de conta apaga as cópias',p.evaluate(L)==[]);print('erros:',a.err[:5]);
     # aba anônima: começa vazia, a conta tem 40 dias sem backup e nenhuma cópia; fecha com mudança recém-feita
