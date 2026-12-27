@@ -12,13 +12,14 @@ import {dbGet, openDB} from './database.js';
 import {autoDurations} from './durations.js';
 import {mosaico} from './globe.js';
 import {importFiles} from './import.js';
-import {ALL, ALLX, rebuild} from './library.js';
+import {ALL, ALLX, artK, rebuild} from './library.js';
 import {initLists, listChoices, listDel, lsOpen, lsay, renAlbum} from './lists.js';
 import {initMenu, closeMenu, deleteItem, logNow, menuOwner, menuTarget, openMenu} from './menu.js';
 import {initNavigation, PAGES, PLACE, findGo, goPage, inB, onPage, putBack, scrolls, seeMore, swStop, where} from './navigation.js';
 import {editPlay, loadPlays, pend} from './plays.js';
 import {initScreens, render, renderAlbums, renderArtistList, renderSongs} from './screens.js';
 import {OPEN, S, state} from './state.js';
+import {initTable} from './table.js';
 import {dirty, queueSync, sSet, save, sync, syncing} from './sync.js';
 import {initUi, ask, enter} from './ui.js';
 import {$, msg} from './utils.js';
@@ -65,7 +66,7 @@ function initApp(){
       if(!await ask('Sair deste aparelho?','Seus dados continuam na nuvem, e você entra de novo com o seu e-mail.',{ok:'Sair'}))return;
       setSess(null);state.shadow=null;sSet('');try{for(const k of ['mbx-lock','mbx-erros'])localStorage.removeItem(k)}catch(x){}showLock();return}
     if('autodur' in d){if(!navigator.onLine)return msg('Sem internet agora. Tente de novo depois.');return autoDurations(true)}
-    if(d.art){state.album=state.song='';state.artist=d.art;state.limit=60;render();scrollTo(0,0);enter()}
+    if(d.art){state.album=state.song='';state.artist=artK(d.art);state.limit=60;render();scrollTo(0,0);enter()}
     else if('back' in d){if(state.song)state.song='';else if(state.album)state.album='';else if(state.artist)state.artist='';else if(state.list)state.list='';else if(state.tab==='Buscar')state.sub1='';else if(inB())state.tab='Buscar';const p=PLACE.get(where());if(p){state.limit=p.limit;if(p.tb)OPEN.tb=p.tb}render();if(p)putBack(p);enter()}
     else if(d.lookup){if(state.tab!=='Buscar'||state.song||state.album||state.artist)state.term='';else PLACE.set(where(),{limit:state.limit,...scrolls()});state.album=state.artist=state.song=state.list='';state.tab='Buscar';state.sub1='add';render();scrollTo(0,0);enter();
       const f=$('#find');f.q.value=d.lookup;search(f)}
@@ -121,6 +122,7 @@ initScreens();
 initUi();
 initLayout();
 initAdd();
+initTable();
 initCoverEditor();
 initCovers();
 initCharts();

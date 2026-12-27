@@ -3,15 +3,16 @@ import {safetyCopy} from './copies.js';
 import {jsonp} from './catalog.js';
 import {queueCover} from './covers.js';
 import {autoDurations} from './durations.js';
-import {ALL, CVID, LIB, addPlay, albKey, artKey, baseTitle, group, mainArtist, rebuild, skn, songKey} from './library.js';
+import {ALL, CVID, LIB, addPlay, albKey, artKey, baseTitle, group, libPlays, libReal, mainArtist, rebuild, skn, songKey} from './library.js';
 import {render} from './screens.js';
 import {allOrNothing, delPlay, editPlay} from './plays.js';
 import {S, state} from './state.js';
 import {save, softRender, told} from './sync.js';
+import {importTables, isTable} from './table.js';
 import {$, lzName, msg, norm, num, okImg, sleep} from './utils.js';
 
 /* ---------- leitura de ZIP (sem bibliotecas) ---------- */
-async function unzip(blob){
+export async function unzip(blob){
   const tail=new DataView(await blob.slice(Math.max(0,blob.size-70000)).arrayBuffer());
   let e=tail.byteLength-22;while(e>=0&&tail.getUint32(e,true)!==0x06054b50)e--;
   if(e<0)throw new Error('ZIP inválido');
@@ -59,15 +60,17 @@ async function collect(name,blob,out){
 }
 
 /* ---------- parsers ---------- */
-function csv(text){
+// raw: só as linhas, sem usar a primeira como nome das colunas
+export function csv(text,sep=',',raw=false){
   const rows=[];let row=[],f='',q=false;
   for(let i=0;i<text.length;i++){const c=text[i];
     if(q){if(c==='"'){if(text[i+1]==='"'){f+='"';i++}else q=false}else f+=c}
     else if(c==='"')q=true;
-    else if(c===','){row.push(f);f=''}
+    else if(c===sep){row.push(f);f=''}
     else if(c==='\n'){row.push(f);rows.push(row);row=[];f=''}
     else if(c!=='\r')f+=c}
   if(f||row.length){row.push(f);rows.push(row)}
+  if(raw)return rows;
   const head=(rows.shift()||[]).map(h=>h.replace(/^﻿/,'').trim());
   return rows.map(r=>Object.fromEntries(head.map((h,i)=>[h,r[i]||''])));
 }
@@ -318,14 +321,16 @@ function apply(files,sc,scRows,meta){
       for(const [ar,tr,al,ms] of JSON.parse(f.text)){i++;if(!have.has(id(ar,tr)))n+=addPlay(`x|${norm(ar)}|${norm(tr)}`,i,ar,tr,al,ms,'x')}}
     if(!found){state.libCount=lc;return null}
     const dup=dedupManual(had);
-    rebuild();
+    libReal(had);rebuild();const lb=libPlays();if(lb)rebuild();
     // capas achadas por busca de nome (podem estar erradas) dão lugar à capa exata pelo código da música
     for(const k of CVID.keys())if(S.covers[k]&&/mzstatic\.com/.test(S.covers[k])&&!S.cvx[k])delete S.covers[k];
-    return {n,dup};
+    return {n,dup,lb};
   })}catch(e){Object.assign(S,keep);state.libCount=lc;rebuild();throw e}
 }
 
 export async function importFiles(list){
+  const tabs=list.filter(f=>isTable(f.name,WANTED));
+  if(tabs.length){await importTables(tabs);list=list.filter(f=>!tabs.includes(f));if(!list.length)return}
   try{
     msg('Lendo arquivos… (históricos grandes levam um tempinho)');
     await safetyCopy('antes de importar');
@@ -336,10 +341,10 @@ export async function importFiles(list){
     // 2) põe no diário de uma vez só. Se algo falhar, tudo volta a ser como era
     const r=apply(files,sc,scRows,meta);
     if(!r)return msg('Não achei arquivos de histórico do Spotify, do Apple Music ou do SoundCloud aí.');
-    const {n,dup}=r;
+    const {n,dup,lb}=r;
     const ok=await save('plays','lib','tid','covers','deleted','scm','genre','car');render();setTimeout(()=>autoDurations(),3000);
     // já busca todas as capas pelo código (150 por pedido), sem esperar aparecerem na tela; elas sincronizam com o celular
     for(const k of CVID.keys())if(!k.startsWith('@'))queueCover(k);
-    told(ok,`${num(n)} ${n===1?'play novo importado':'plays novos importados'}.`+scNote+(dup?` ${num(dup)} ${dup>1?'plays manuais já estavam':'play manual já estava'} no histórico e ${dup>1?'foram trocados':'foi trocado'} pelo importado.`:'')+(state.libCount?` Biblioteca: ${num(state.libCount)} músicas, ${num(group(LIB,albKey).length)} álbuns, ${num(group(LIB,artKey).length)} artistas.`:''));
+    told(ok,`${num(n)} ${n===1?'play novo importado':'plays novos importados'}.`+scNote+(dup?` ${num(dup)} ${dup>1?'plays manuais já estavam':'play manual já estava'} no histórico e ${dup>1?'foram trocados':'foi trocado'} pelo importado.`:'')+(state.libCount?` Biblioteca: ${num(state.libCount)} músicas, ${num(group(LIB,albKey).length)} álbuns, ${num(group(LIB,artKey).length)} artistas.`:'')+(lb?` ${num(lb)} ${lb===1?'música da biblioteca não tinha play e agora conta':'músicas da biblioteca não tinham play e agora contam'} 1.`:''));
   }catch(e){console.error(e);msg('Erro na importação: '+e.message)}
 }

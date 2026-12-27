@@ -4,7 +4,7 @@ import {putBack, scrolls} from './navigation.js';
 import {pinKey} from './auth.js';
 import {BN, banClose, banShow} from './cover-editor.js';
 import {cover} from './covers.js';
-import {ALLX, LIB, aNm, addPlay, albKey, artKey, artName, artistsOf, baseTitle, group, matcher, rebuild, rebuildDelta, skn, songKey} from './library.js';
+import {ALLX, LIB, aNm, addPlay, albKey, artKey, artK, artName, artistsOf, baseTitle, group, matcher, rebuild, rebuildDelta, skn, songKey} from './library.js';
 import {inList, lcount, lsCard} from './lists.js';
 import {render} from './screens.js';
 import {delPlay} from './plays.js';
@@ -103,7 +103,7 @@ export async function deleteItem(kind,k){
   if(n>=20)await safetyCopy('antes de excluir '+(kind==='artist'?'um artista':kind==='album'?'um álbum':'uma música'));
   for(const [key,p] of hits){delPlay(key);if(p[5]!=='m')S.deleted[key]=1}
   for(const p of libHits){delete S.lib[p[7]];S.deleted[p[7]]=1}
-  if(kind==='artist'){delete S.artists['$'+k];if(state.artist===k)state.artist=''}
+  if(kind==='artist'){for(const x in S.artists)if(artK(x.slice(1))===artK(k))delete S.artists[x];if(state.artist===k)state.artist=''}
   if(kind==='album'&&state.album===k)state.album='';
   if(kind==='song'&&state.song===k)state.song='';
   rebuild();const ok=await save('plays','deleted','artists','lib');render();told(ok,`Excluído: ${name}.`);

@@ -3,7 +3,8 @@ import {lockMsg, rest, sbError, sess} from './auth.js';
 import {sbOn} from './config.js';
 import {BN} from './cover-editor.js';
 import {dbGet, saveLocal, saveWith} from './database.js';
-import {ALL, rebuild} from './library.js';
+import {ALL, ALLX, libPlays, rebuild} from './library.js';
+import {safetyCopy} from './copies.js';
 import {inAdd, putBack, scrolls} from './navigation.js';
 import {oldCountries, putOldC} from './places.js';
 import {SORTS, VIEWS, render} from './screens.js';
@@ -136,7 +137,19 @@ export async function sync(force){
   }catch(e){console.error(e);SYNC.forEach(k=>dirty.add(k));const t=sbError(e.message);noteErr(t);sSet('Não sincronizou: '+t,true)}
   syncing=false;updSyncBox();
   if(syncAgain){syncAgain=false;queueSync(300)}
-  else if(!sBad)snapSoon();
+  else if(!sBad){snapSoon();libFill()}
+}
+
+// Diário de antes desta regra: as músicas da biblioteca sem play ganham 1. Só depois de receber tudo da nuvem,
+// senão um aparelho novo, com a biblioteca já aqui e os plays ainda a caminho, contaria música que já tem play
+let lfAll=null,lfOn=false;
+async function libFill(){
+  if(lfOn||lfAll===ALLX||!lastSync||state.opening||$('#lock')||Date.now()-cold<25000)return;lfAll=ALLX;if(!libPlays(true))return;
+  lfOn=true;const uid=sess?.user.id;
+  try{await safetyCopy('antes de contar a biblioteca');if(!uid||sess?.user.id!==uid||syncing){lfAll=null;return}
+    rebuild();const n=libPlays();if(!n)return;const ok=await save('plays');softRender();lfAll=ALLX;
+    told(ok,`${num(n)} ${n===1?'música da sua biblioteca estava sem play e agora conta':'músicas da sua biblioteca estavam sem play e agora contam'} 1.`);
+  }finally{lfOn=false}
 }
 
 /* ---------- retrato do diário ---------- */

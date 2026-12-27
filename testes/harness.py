@@ -37,7 +37,9 @@ def seed():
     agen={a.lower():['indie rock','bedroom pop','art pop'] for a in arts}
     geo={a.lower():[-23.5,-46.6,2] for a in ['artista um','banda dois']}
     car={'e1':{'t':t-86400000*3,'ms':5400000,'n':20,'cp':True},'e2':{'t':t-86400000*4,'ms':1800000,'n':8,'cp':False}}
-    return dict(plays=P,covers=cov,lists=L,lib=lib,genre=gen,agen=agen,geo=geo,car=car,cfg={'cv2':1,'vis1':1,'sk0':1,'ap1':1})
+    # as 6 da biblioteca estão sem play: aqui ficam anotadas como excluídas, para não ganharem o play automático (quem testa isso é biblioteca.py)
+    dele={f'lb|artista um|sonabiblioteca{i}':1 for i in range(6)}
+    return dict(deleted=dele,plays=P,covers=cov,lists=L,lib=lib,genre=gen,agen=agen,geo=geo,car=car,cfg={'cv2':1,'vis1':1,'sk0':1,'ap1':1})
 SEED=seed()
 from PIL import Image
 def img():

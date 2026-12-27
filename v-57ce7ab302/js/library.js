@@ -1,7 +1,7 @@
 // O diário em memória: chaves, artistas, álbuns, agrupamentos
 import {itunes} from './catalog.js';
 import {saveLocal} from './database.js';
-import {editPlay, putPlay} from './plays.js';
+import {delPlay, editPlay, putPlay} from './plays.js';
 import {render} from './screens.js';
 import {S, state} from './state.js';
 import {tCache} from './stats.js';
@@ -13,6 +13,24 @@ export function addPlay(key,t,ar,tr,al,ms,src){
   const old=S.plays[key];
   if(old){if(!old[3]&&al)editPlay(key,p=>{p[3]=al});return 0}
   putPlay(key,[t,ar,tr,al||'',ms||0,src]);return 1;
+}
+
+// Se está na biblioteca, foi ouvida: a música da biblioteca sem nenhum play conta 1, sem data (chave lb|artista|música). Só acrescenta.
+// A mesma música com play em outra grafia ou versão já conta. Quem chama faz o rebuild() depois. Devolve quantas entraram
+export const songId=(ar,tr)=>mainArtist(ar)+'|'+(lzName(baseTitle(tr))||norm(tr));
+export function libPlays(dry){
+  if(!LIB.length)return 0;
+  const have=new Set();for(const {p} of tally(ALL))have.add(songId(p[1],p[2]));
+  let n=0;for(const p of LIB){const k=songId(p[1],p[2]),key='lb|'+k;
+    if(!p[1]||!p[2]||have.has(k)||S.plays[key]||S.deleted[key])continue;have.add(k);n++;
+    if(!dry)putPlay(key,[1,p[1],p[2],p[3],p[4]||0,'x',p[6]||''])}
+  return n;
+}
+// a importação trouxe os plays de verdade dessas músicas: o play sem data que estava no lugar deles sai
+export function libReal(had){
+  const l=Object.keys(S.plays).filter(k=>k.startsWith('lb|'));if(!l.length)return;
+  const now=new Set();for(const k in S.plays)if(!had.has(k)&&!/^(m|lb)\|/.test(k))now.add('lb|'+songId(S.plays[k][1],S.plays[k][2]));
+  for(const k of l)if(now.has(k))delPlay(k);
 }
 
 /* ---------- agregação ---------- */
@@ -108,7 +126,31 @@ function artEvidence(){
   return {solo,duos};
 }
 
+// O mesmo artista escrito com e sem acento ("MC Guimê" e "MC Guime") conta como um só: vale a escrita mais ouvida.
+// É só na hora de mostrar e contar artistas. Nada muda no que está guardado, nem músicas, álbuns, tempo ou o globo (que usam splitRaw).
+// Nome curto fica de fora: "bôa" e "BoA" são artistas diferentes. Nome de uma palavra só junta se as duas escritas aparecem sozinhas:
+// o "Vinicius" de uma dupla não é o "Vinícius" de outra
+let SAME=null,ONEC=new Map();
+const bare=k=>k.normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+function same(){
+  if(SAME)return SAME;SAME=new Map();const n=new Map(),g=new Map();
+  for(const r of tally(ALLX))for(const a of splitRaw(r.p[1])){const o=n.get(a.k);if(o)o.c+=r.n;else n.set(a.k,{k:a.k,n:a.n,c:r.n})}
+  for(const x of Object.values(S.artists)){const k=norm(x);if(k&&!n.has(k))n.set(k,{k,n:String(x).trim(),c:-1})}
+  const {solo}=artEv||=artEvidence();
+  for(const o of n.values()){const b=bare(o.k);if((/\s/.test(o.k)||solo.has(o.k))&&b.replace(/[^\p{L}\p{N}]/gu,'').length>=5)sub(g,b).set(o.k,o)}
+  // empate: fica a escrita com acento
+  for(const [b,m] of g)if(m.size>1){const l=[...m.values()].sort((x,y)=>y.c-x.c||(x.k===b)-(y.k===b)||(x.k<y.k?-1:1));for(const o of l.slice(1))SAME.set(o.k,l[0])}
+  return SAME;
+}
+export const artK=k=>same().get(k)?.k||k; // chave que vale para esse nome
 export function splitArtists(name){
+  let out=ONEC.get(name);if(out)return out;
+  const raw=splitRaw(name),m=same();out=raw;
+  if(m.size&&raw.some(a=>m.has(a.k))){const seen=new Set();out=raw.map(a=>{const o=m.get(a.k);return o?{n:o.n,k:o.k}:a}).filter(a=>!seen.has(a.k)&&seen.add(a.k))}
+  ONEC.set(name,out);return out;
+}
+
+export function splitRaw(name){
   let out=ARTC.get(name);if(out)return out;
   const {t,sep}=artTokens(name);out=[];
   if(t.length===1)out=[t[0]||name];else if(t.some(x=>!x))out=[name];
@@ -130,9 +172,9 @@ export function splitArtists(name){
 
 export const artistsOf=p=>{const f=ficha(p);return f.ar??=splitArtists(p[1])};
 
-export const hasArtist=(p,k)=>artistsOf(p).some(a=>a.k===k);
+export const hasArtist=(p,k)=>{k=artK(k);return artistsOf(p).some(a=>a.k===k)};
 
-export const artName=k=>group(ALLX,artKey).find(o=>o.k===k)?.name;
+export const artName=k=>{k=artK(k);return group(ALLX,artKey).find(o=>o.k===k)?.name};
 
 // Entraram ou saíram alguns plays: atualiza as contagens sem refazer o diário inteiro.
 // Só vale para músicas que já têm play; se aparece um nome novo, ou some o último play de uma música, refaz tudo com rebuild().
@@ -154,7 +196,7 @@ export function rebuildDelta(added,removed=[]){
 }
 
 export function rebuild(){
-  EP++;FM=new Map();TL=new WeakMap();GC=new Map();state.DUR=null;SIDX=new Map();ARTC=new Map();artEv=null;tCache.clear();
+  EP++;FM=new Map();TL=new WeakMap();GC=new Map();state.DUR=null;SIDX=new Map();ARTC=new Map();ONEC=new Map();SAME=null;artEv=null;tCache.clear();
   ALL=Object.values(S.plays).sort((a,b)=>b[0]-a[0]);
   LIB=Object.entries(S.lib||{}).map(([k,v])=>[0,v[0],v[1],v[2],v[4]||0,'l',v[3]||'',k,v[5]||'']);
   G=new Map();for(const p of LIB)if(p[8])G.set(norm(p[1]+'|'+p[2]),p[8]);
@@ -213,7 +255,7 @@ function mergeAlbums(){
   for(const g of names.values()){
     if(g.size<2)continue;
     let left=[...g.values()].sort((a,b)=>b.n-a.n);const sets=[];
-    for(const v of left){v.ar=splitArtists(v.a);{const u=S.cfg['cm|'+v.k]?S.cfg['co|'+v.k]:S.covers[v.k];v.c=okImg(u)?u:''}}
+    for(const v of left){v.ar=splitRaw(v.a);{const u=S.cfg['cm|'+v.k]?S.cfg['co|'+v.k]:S.covers[v.k];v.c=okImg(u)?u:''}}
     for(;;){ // o artista que aparece em mais versões do disco junta todas elas
       const cnt=new Map();for(const v of left)for(const a of v.ar){const o=cnt.get(a.k)||{k:a.k,name:a.n,c:0};o.c++;cnt.set(a.k,o)}
       const hub=[...cnt.values()].sort((a,b)=>b.c-a.c)[0];if(!hub||hub.c<2)break;
@@ -236,7 +278,7 @@ function mergeAlbums(){
 // todos os artistas: os que você ouviu (mais ouvidos primeiro) + a planilha
 export function allNames(){
   const seen=new Set(),out=[];
-  const add=n=>{const k=norm(n);if(k&&!seen.has(k)){seen.add(k);out.push(n)}};
+  const add=n=>{const k=artK(norm(n));if(k&&!seen.has(k)){seen.add(k);out.push(n)}};
   for(const o of group(ALLX,artKey))add(o.name);
   for(const n of Object.values(S.artists))add(n);
   return out;
@@ -296,6 +338,7 @@ function discKind(o,songs){
 
 // separa os discos do artista; os que são de outra pessoa (ele só aparece numa faixa) ficam à parte
 export function discs(k,albums){
+  k=artK(k);
   const songs=new Map(),out={album:[],single:[],guest:[],ask:false};
   for(const {p} of tally(ALLX)){if(!p[3])continue;const a=akn(p);let x=songs.get(a);if(!x)songs.set(a,x=new Set());x.add(baseTitle(p[2]))}
   for(const o of albums){
@@ -327,4 +370,4 @@ export async function askDiscs(k,name,list){
 // nome que você escolheu para o álbum (fica na sua conta); sem ele, o original. As buscas de capa e gênero usam sempre o original
 export const aNm=(k,t)=>S.cfg['nm|'+k]||t;
 
-export const itemName=(kind,k)=>{const o=group(ALLX,{album:albKey,song:songKey,artist:artKey}[kind]).find(o=>o.k===k);return !o?k:kind==='artist'?o.name:kind==='album'?aNm(k,o.p[3]):baseTitle(o.p[2])};
+export const itemName=(kind,k)=>{if(kind==='artist')k=artK(k);const o=group(ALLX,{album:albKey,song:songKey,artist:artKey}[kind]).find(o=>o.k===k);return !o?k:kind==='artist'?o.name:kind==='album'?aNm(k,o.p[3]):baseTitle(o.p[2])};
