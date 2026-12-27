@@ -19,6 +19,7 @@ import {initNavigation, PAGES, PLACE, findGo, goPage, inB, onPage, putBack, scro
 import {editPlay, loadPlays, pend} from './plays.js';
 import {initScreens, render, renderAlbums, renderArtistList, renderSongs} from './screens.js';
 import {OPEN, S, state} from './state.js';
+import {initTable} from './table.js';
 import {dirty, queueSync, sSet, save, sync, syncing} from './sync.js';
 import {initUi, ask, enter} from './ui.js';
 import {$, msg} from './utils.js';
@@ -121,6 +122,7 @@ initScreens();
 initUi();
 initLayout();
 initAdd();
+initTable();
 initCoverEditor();
 initCovers();
 initCharts();

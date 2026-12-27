@@ -118,7 +118,7 @@ export function renderAlbums(plays){
 
 // importar e backup: ficam dentro das Opções
 const importHTML=()=>`<div class="card"><h2 style="margin-top:0">Importar histórico</h2>
-  <label class="drop"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" style="width:24px;height:24px"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg><span>Escolher arquivo</span><span class="mu">ZIP, JSON ou CSV</span><input type="file" id="files" class="vh" multiple accept=".zip,.json,.csv"></label></div>`;
+  <label class="drop"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" style="width:24px;height:24px"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg><span>Escolher arquivo</span><span class="mu">ZIP, JSON, CSV ou Excel</span><input type="file" id="files" class="vh" multiple accept=".zip,.json,.csv,.tsv,.xlsx"></label></div>`;
 
 
 function renderArtists(m){

@@ -5,7 +5,7 @@
 import {safetyCopy} from './copies.js';
 import {CC} from './data/countries.js';
 import {csv, unzip} from './import.js';
-import {baseTitle, mainArtist, rebuild, songId, songKey, splitArtists} from './library.js';
+import {baseTitle, mainArtist, rebuild, songId, songKey, splitArtists, splitRaw} from './library.js';
 import {allOrNothing, delPlay, editPlay, putPlay} from './plays.js';
 import {render} from './screens.js';
 import {S, state} from './state.js';
@@ -187,14 +187,58 @@ function put(list,name){
   })}catch(e){Object.assign(S,old);rebuild();throw e}
 }
 
+/* ---------- playlists do Spotify exportadas no Exportify ---------- */
+// Só entra a música que ainda não tem play nenhum: 1 play sem data, na chave lb|artista|música (a mesma do play automático da biblioteca, com o nome
+// da playlist em [7]). Por isso não repete entre playlists, nem ao mandar de novo, e sai sozinha se um histórico importado depois trouxer o play de verdade
+const isPlaylist=h=>{const l=h.map(x=>lzName(x));return l.includes('trackname')&&l.includes('artistnames')&&l.some(x=>['trackuri','spotifyuri','spotifyid','trackid'].includes(x))};
+function playlist(rows,name){
+  const h=rows[0].map(x=>lzName(x)),at=(...n)=>n.map(x=>h.indexOf(x)).find(i=>i>=0)??-1,c={tr:at('trackname'),ar:at('artistnames'),al:at('albumname'),ms:at('trackdurationms','durationms'),cv:at('albumimageurl')},out=[];let bad=0;
+  const g=(r,i)=>i<0?'':String(r[i]??'').replace(/\s+/g,' ').trim();
+  for(const r of rows.slice(1)){if(!r.some(x=>String(x??'').trim()))continue;
+    const tr=g(r,c.tr),as=many(g(r,c.ar));if(!tr||!as.length){bad++;continue}
+    const cv=g(r,c.cv);out.push({tr,as,ar:as[0]+(as.length>1?' feat. '+as.slice(1).join(', '):''),al:g(r,c.al),ms:Math.min(+g(r,c.ms)||0,864e5),cv:okImg(cv)?cv:'',name})}
+  return {out,bad};
+}
+// a mesma música: mesmo nome (sem "Remastered", "Ao vivo", "feat."…, como no resto do app) e algum artista em comum.
+// O histórico do Spotify só traz o artista do álbum, e a playlist traz todos os da faixa: por isso basta um
+const bare=t=>lzName(baseTitle(t))||norm(t);
+const ids=(as,ar,tr)=>{const t=bare(tr);return new Set([...as.map(a=>lzName(a)||norm(a)),lzName(mainArtist(ar))||mainArtist(ar)].map(a=>a+'|'+t))};
+function fresh(list){
+  const have=new Set(),seen=new Set();
+  for(const k in S.plays){const p=S.plays[k],u=p[1]+'\u0001'+p[2]+'\u0001'+(p[6]||'');if(seen.has(u))continue;seen.add(u);
+    for(const n of p[6]?[p[1],p[6]]:[p[1]])for(const i of ids([n,...splitRaw(n).map(a=>a.n)],n,p[2]))have.add(i)}
+  const add=[];let rep=0;const now=new Set();
+  for(const x of list){const l=[...ids(x.as,x.ar,x.tr)];if(l.some(i=>now.has(i))){rep++;continue}if(l.some(i=>have.has(i))||S.plays['lb|'+songId(x.ar,x.tr)]){for(const i of l)now.add(i);continue}
+    for(const i of l)now.add(i);add.push(x)}
+  return {add,rep};
+}
+async function importPlaylists(l){
+  const list=l.flatMap(x=>x.out),bad=l.reduce((a,x)=>a+x.bad,0),{add,rep}=fresh(list);msg('');
+  if(!list.length)throw new Error('a playlist não tem nenhuma música');
+  const had=list.length-rep-add.length,of=`${some(list.length,'música','músicas')} em ${some(l.filter(x=>x.out.length).length,'playlist','playlists')}`,
+    obs=`${had?` ${some(had,'já tem play no diário e não muda','já têm play no diário e não mudam')}.`:''}${rep?` ${some(rep,'aparece repetida e conta','aparecem repetidas e contam')} uma vez só.`:''}${bad?` ${some(bad,'linha sem música ou artista fica','linhas sem música ou artista ficam')} de fora.`:''}`;
+  if(!add.length)return msg(`Nada novo: ${of}, e todas já têm play.`);
+  if(!await ask(`Adicionar ${some(add.length,'música nova','músicas novas')}?`,`São ${of}.${obs} ${add.length===1?'A nova conta 1 play, sem data.':'Cada música nova conta 1 play, sem data.'}`,{ok:'Adicionar'}))return;
+  await safetyCopy('antes de importar playlists');
+  const old={};for(const st of ['deleted','covers','cvx'])old[st]={...S[st]};let n=0;
+  try{allOrNothing(()=>{ // confere de novo: a sincronização pode ter trazido plays enquanto a pergunta estava aberta
+    for(const x of fresh(list).add){const k='lb|'+songId(x.ar,x.tr);delete S.deleted[k];putPlay(k,[++n,x.ar,x.tr,x.al,x.ms,'x',x.al?x.as[0]:'',x.name]);
+      if(x.cv&&x.al){const c=norm(x.as[0]+'|'+x.al);if(!S.cfg['cm|'+c]&&!okImg(S.covers[c])){S.covers[c]=x.cv;S.cvx[c]=1}}}
+    rebuild()})}catch(e){Object.assign(S,old);rebuild();throw e}
+  const ok=await save('plays','deleted','covers','cvx');render();
+  told(ok,`${some(n,'música nova adicionada, com 1 play','músicas novas adicionadas, com 1 play cada')}.${had?` ${some(had,'já tinha play e não mudou','já tinham play e não mudaram')}.`:''}`);
+}
+
 const some=(n,a,b)=>`${num(n)} ${n===1?a:b}`;
 export async function importTables(files){
+  const ps=[];
   for(const f of files)try{
     if(/\.xls$/i.test(f.name))throw new Error('esse é o formato antigo do Excel. Abra a planilha e salve como .xlsx ou .csv');
     msg('Lendo a tabela…');
     let sheets;
     if(/\.xlsx$/i.test(f.name))sheets=await xlsx(f);
     else{const t=(await text(f)).replace(/^\uFEFF/,'').replace(/^sep=.\r?\n/i,'');sheets=[csv(t,sepOf(t),true)]}
+    const pl=sheets.find(x=>x[0]&&isPlaylist(x[0]));if(pl){ps.push(playlist(pl,f.name.replace(/\.\w+$/,'').slice(0,80)));continue} // todas juntas, no fim, numa pergunta só
     const h=sheets.map(heading).find(Boolean);
     if(!h)throw new Error('não achei as colunas. A primeira linha precisa ter pelo menos Música e Artista');
     if(h.body.length>MAXR)throw new Error(`a tabela tem mais de ${num(MAXR)} linhas. Divida em arquivos menores`);
@@ -209,14 +253,17 @@ export async function importTables(files){
     const said=[n.add&&(n.plays>n.add?`${some(n.add,'música adicionada','músicas adicionadas')}, com ${num(n.plays)} plays`:some(n.add,'música adicionada, com 1 play','músicas adicionadas, com 1 play cada')),n.upd&&some(n.upd,'atualizada','atualizadas'),n.had&&some(n.had,'já tinha play no diário','já tinham play no diário')].filter(Boolean).join(' · ');
     told(ok,said?said+'.':'Nada novo na tabela.');
   }catch(e){console.error(e);msg('Erro na tabela: '+e.message+'.')}
+  if(ps.length)try{await importPlaylists(ps)}catch(e){console.error(e);msg('Erro na playlist: '+e.message+'.')}
 }
 
 /* ---------- tela (dentro de Adicionar música) ---------- */
-function tables(){const m=new Map();for(const k in S.plays)if(k.startsWith(PRE)&&!MORE.test(k)){const n=S.plays[k][7]||'Tabela';m.set(n,(m.get(n)||0)+1)}return [...m]}
+const ofTable=k=>k.startsWith(PRE)||k.startsWith('lb|')&&!!S.plays[k][7];
+function tables(){const m=new Map();for(const k in S.plays)if(ofTable(k)&&!MORE.test(k)){const n=S.plays[k][7]||'Tabela';m.set(n,(m.get(n)||0)+1)}return [...m]}
 export const tableHTML=()=>`<div class="ol">Por tabela</div><div class="card tbx">
   <p class="mu" style="margin-top:0">Traga uma lista de músicas de uma vez, inclusive as que não foram lançadas. Cada uma conta 1 play, ou quantos você puser em Plays. Só <b>Música</b> e <b>Artista</b> são obrigatórias.</p>
   <button type="button" class="tbm" data-modelo>Baixar tabela padrão</button>
   <p class="mu">Um Excel com todas as colunas que o app usa e uma aba que explica cada uma. Preencha o que souber e deixe o resto vazio.</p>
+  <p class="mu">Playlist do Spotify exportada no Exportify também serve, várias de uma vez. Só entram as músicas que você ainda não tem.</p>
   <label class="drop"><span>Escolher tabela</span><span class="mu">Excel (.xlsx), CSV ou TSV</span><input type="file" id="tabela" class="vh" multiple accept=".xlsx,.xls,.csv,.tsv"></label>
   ${tables().map(([n,c])=>`<div class="row"><span class="st">${esc(n)}<div class="mu">${some(c,'música','músicas')}</div></span><button type="button" data-tirar="${esc(n)}">Tirar</button></div>`).join('')}</div>`;
 
@@ -225,7 +272,7 @@ export function initTable(){
   document.addEventListener('click',async e=>{
     if(e.target.closest('[data-modelo]'))return saveFile('tabela-htcs.xlsx',modelo());
     const b=e.target.closest('[data-tirar]');if(!b)return;
-    const n=b.dataset.tirar,l=Object.keys(S.plays).filter(k=>k.startsWith(PRE)&&(S.plays[k][7]||'Tabela')===n),c=l.filter(k=>!MORE.test(k)).length;
+    const n=b.dataset.tirar,l=Object.keys(S.plays).filter(k=>ofTable(k)&&(S.plays[k][7]||'Tabela')===n),c=l.filter(k=>!MORE.test(k)).length;
     if(!await ask(`Tirar “${n}”?`,`${some(c,'música sai','músicas saem')} do diário, com ${some(l.length,'play que veio','plays que vieram')} da tabela. Os plays que você registrou de outro jeito continuam.`,{ok:'Tirar'}))return;
     await safetyCopy('antes de tirar uma tabela');for(const k of l)delPlay(k);
     rebuild();const ok=await save('plays');if(state.sub1==='add'&&$('#tabela'))render();told(ok,`Tabela tirada: ${n}.`);
