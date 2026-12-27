@@ -20,9 +20,3 @@ select has_table_privilege('anon', 'public.kv', 'select') as anon_le,
        has_table_privilege('anon', 'public.kv', 'insert') as anon_insere,
        has_table_privilege('anon', 'public.kv', 'update') as anon_altera,
        has_table_privilege('anon', 'public.kv', 'delete') as anon_apaga;
-
--- 4) Quantas contas ainda usam o código antigo de 4 números (só a contagem).
-select count(*) filter (where email like '%@htcs.app') as contas_antigas,
-       count(*) filter (where email not like '%@htcs.app') as contas_com_email,
-       count(*) as total
-from auth.users;

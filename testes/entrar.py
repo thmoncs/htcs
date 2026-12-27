@@ -1,4 +1,4 @@
-# entrada por e-mail + código e PIN de 6 números; e a passagem das contas antigas (código de 4 números) para o e-mail
+# entrada por e-mail + código e PIN de 6 números
 import syncbug as s,harness as h,json,re
 from playwright.sync_api import sync_playwright
 def ok(n,c,x=''):print(('OK   ' if c else 'FALHA'),n,x if not c else '',flush=True)
@@ -19,7 +19,6 @@ def lk(a,q):a.pg.click(f'#lock [data-lk="{q}"]',timeout=5000)
 def reabre(a):a.pg.reload();a.pg.wait_for_selector('#lock');a.settle(200)
 def msg_nova(a,m):return ate(a,lambda:L(a)['msg'] not in('',m,'Conferindo…'))
 def ha(a,q):return a.pg.evaluate("q=>{const e=document.querySelector('#lock [data-lk=\"'+q+'\"]');return !!e&&e.getClientRects().length>0}",q)
-def tela_depois(a):return ate(a,lambda:L(a)['step']=='email' and ha(a,'depois'))
 def novo_pin(a,p):
     r=passo(a,'novo');h.tecla(a,p);r=passo(a,'repete') and r;h.tecla(a,p);return aberto(a) and r
 def bloco(n,f):
@@ -71,31 +70,9 @@ with sync_playwright() as pw:
         a=A(br,F,VP,empty=True);a.auth=t;A.C=C;k=len(t.log);r=passo(a,'conta');e=L(a);ok('pelo favorito, a aba anônima pede só os 6 números, e não abre sem eles',r and M in e['msg'] and e['lock'] and not e['email'] and len(t.log)==k,(e,t.log[k:]))
         h.tecla(a,'333333');r=aberto(a);ate(a,lambda:len(plays(a))==len(P0));ok('e abre o diário inteiro, sem mandar e-mail',r and plays(a)==P0 and len(t.pedidos('otp'))==n,(L(a),len(plays(a))));a.ctx.close()
         a=A(br,U+'#conta=%%%',VP,empty=True);a.auth=t;ok('favorito estragado: volta a pedir o e-mail',passo(a,'email'),L(a));a.ctx.close()
-    def antigo():
-        ID='conta-antiga';A.C={ID:s.Srv(50)};A.sv=A.C[ID];a=A(br,U,VP,empty=True);t=a.auth;c=t.legado('1234',ID);velha=c['senha'];mv=next(iter(t.us))
-        K={k[1]:v[0] for k,v in A.C[ID].rows.items()}
-        def quatro(x):
-            if L(a)['step']=='email' and ha(a,'antigo'):lk(a,'antigo')
-            r=passo(a,'antigo');h.tecla(a,x);return r
-        passo(a,'email');m=L(a)['msg'];r=quatro('9999');ate(a,lambda:t.pedidos('token'));a.settle(500)
-        e=L(a);ok('código de 4 números desconhecido não cria conta',r and e['lock'] and not e['email'] and list(t.us)==[mv] and not t.pedidos('signup') and not t.pedidos('otp'),(e,t.log))
-        r=quatro('1234');ok('conta antiga entra com os 4 números e recebe o pedido de e-mail',tela_depois(a) and r,L(a))
-        lk(a,'depois');r=aberto(a);ate(a,lambda:len(plays(a))==50);ok('"depois" abre o diário',r and plays(a)==K,(L(a),len(plays(a))))
-        reabre(a);r=quatro('1234');ok('na próxima vez pergunta de novo',tela_depois(a) and r,L(a))
-        def conf(q):r=ate(a,lambda:L(a)['ask']);x=a.pg.inner_text('#ask p') if r else '';a.pg.click('#ask [type=submit]' if q else '#ask [data-no]',timeout=5000);a.settle(300);return M in x
-        h.poe_email(a,M);r=conf(False);ok('confere o e-mail com a pessoa antes; "Corrigir" volta para o campo',r and L(a)['step']=='email' and not t.pedidos('rpc'),L(a))
-        t.falha=(500,{'message':'fora do ar'});h.poe_email(a,M);r=conf(True) and passo(a,'novo');h.tecla(a,'444444');r=passo(a,'repete') and r;h.tecla(a,'444444');ate(a,lambda:t.pedidos('rpc'));r=passo(a,'email') and r
-        ok('a troca falhou no servidor: avisa, e a entrada antiga continua valendo',r and 'trocar' in L(a)['msg'] and t.us.get(mv,{}).get('senha')==velha,L(a));t.falha=None
-        reabre(a);r=quatro('1234');h.poe_email(a,M);r=conf(True) and passo(a,'novo') and r
-        reabre(a);r=quatro('1234') and r;ok('app fechado no meio da passagem: nada mudou, recomeça',r and tela_depois(a) and list(t.us)==[mv],L(a))
-        a.ctx.close();a=A(br,U,VP,empty=True);a.auth=t;r=quatro('1234') and tela_depois(a) and r # aba anônima
-        h.poe_email(a,M);r=conf(True) and r;r=novo_pin(a,'444444') and r;ate(a,lambda:len(plays(a))==50);a.settle(1500);S=json.loads(ls(a,'mbx-sess') or '{}').get('user',{});ok('a passagem não manda nenhum e-mail e oferece o favorito',not t.pedidos('otp') and bool(a.pg.query_selector('#msg [data-meulink]')),L(a))
-        ok('passagem para o e-mail: mesma conta',r and S=={'id':ID,'email':M} and list(t.us)==[M] and ls(a,'mbx-owner')==ID,(S,list(t.us),L(a)))
-        ok('nenhum play perdido, no aparelho nem na nuvem',plays(a)==K and disco(a)==K and {k[1]:v[0] for k,v in A.C[ID].rows.items() if k[0]=='plays' and not v[1]}==K,len(plays(a)))
-        s2=t.us.get(M,{}).get('senha') or '';ok('a senha dos 4 números foi trocada pela dos 6',s2!=velha and t.sabe(M,'444444'),len(s2))
-        reabre(a);r=passo(a,'pin');h.tecla(a,'444444');ok('reabrir pede os 6 números e não pergunta mais do e-mail',r and aberto(a),L(a));print('erros:',a.err[:3]);a.ctx.close()
-        # outro aparelho
-        a=A(br,U,VP,empty=True);a.auth=t;n=len(t.pedidos('token'));passo(a,'email');r=quatro('1234');ate(a,lambda:len(t.pedidos('token'))>n);a.settle(500)
-        ok('o código de 4 números não entra mais',r and L(a)['lock'] and not L(a)['email'] and list(t.us)==[M],L(a))
-        reabre(a);h.entrar(a,email=M,pin='555555');ate(a,lambda:len(plays(a))==50);ok('outro aparelho entra pelo e-mail e recebe tudo',aberto(a) and plays(a)==K,(L(a),len(plays(a))));a.ctx.close()
-    bloco('conta nova',novato);bloco('conta antiga',antigo);br.close()
+    def trava(): # aparelho que ficou com a trava do tempo dos 4 números: pede o e-mail e não perde o diário
+        A.C={};A.sv=s.Srv(0);a=A(br,U,VP);a.pin();a.settle(1500);P0=plays(a)
+        a.pg.evaluate("()=>localStorage.setItem('mbx-lock','a'.repeat(64))");reabre(a);r=passo(a,'email')
+        ok('trava antiga: pede o e-mail, sem oferecer os 4 números',r and not ha(a,'antigo') and '4 números' not in a.pg.inner_text('#lock'),L(a))
+        h.entrar(a,1);ok('e o mesmo e-mail reabre o mesmo diário',aberto(a) and plays(a)==P0 and len(P0)>0,(L(a),len(P0)));a.ctx.close()
+    bloco('conta nova',novato);bloco('trava antiga',trava);br.close()

@@ -62,21 +62,11 @@ COJS='''()=>{const r=new Set();for(const e of document.querySelectorAll('html,bo
 CODIGO='482913'
 def _sha(t):return hashlib.sha256(t.encode()).hexdigest()
 class Auth:
-    def __init__(s,fixo=None):s.fixo=fixo;s.us={};s.log=[];s.ult=None;s.erro={};s.fora=False;s.falha=None
+    def __init__(s,fixo=None):s.fixo=fixo;s.us={};s.log=[];s.ult=None;s.erro={};s.fora=False
     def conta(s,email,id=None,senha=None):return s.us.setdefault(email,{'id':s.fixo or id or 'conta-'+_sha(email)[:6],'senha':senha,'troca':None})
-    def legado(s,codigo,id): # conta do tempo do código de 4 números: e-mail e senha saem do código
-        url=re.search(r"SB_URL\s*=\s*['\"]([^'\"]+)",open(PASTA+'/js/config.js').read())[1]
-        return s.conta('u'+_sha(f'htcs-email|{url}|{codigo}')[:24]+'@htcs.app',id,_sha(f'htcs-pass|{url}|{codigo}'))
     def sabe(s,email,pin): # a conta existe e estes são os 6 números dela
         url=re.search(r"SB_URL\s*=\s*['\"]([^'\"]+)",open(PASTA+'/js/config.js').read())[1]
         return bool(s.fixo) or s.us.get(email,{}).get('senha')==_sha(f'htcs-conta|{url}|{email}|{pin}')
-    def passa(s,q): # a função htcs_por_email do banco: e-mail e senha de uma vez
-        b=json.loads(q.post_data);i=(q.headers.get('authorization') or '')[7:];s.log.append(('POST','rpc',b))
-        if s.falha:return s.falha
-        m=next((k for k,v in s.us.items() if v['id']==i and k.endswith('@htcs.app')),None)
-        if not m:return 400,{'code':'P0001','message':'Esta conta não precisa trocar.'}
-        if b['novo'] in s.us:return 400,{'code':'P0001','message':'Esse e-mail já está em uso em outro diário.'}
-        s.us[b['novo']]=s.us.pop(m);s.us[b['novo']]['senha']=b['senha'];return 200,b['novo']
     def pedidos(s,ini):return [x for x in s.log if x[1].startswith(ini)]
     def sessao(s,email):
         i=s.ult=s.us[email]['id'];return 200,{'access_token':i,'refresh_token':'r'+i,'token_type':'bearer','expires_in':999999,'user':{'id':i,'email':email}}
@@ -135,7 +125,7 @@ def entrar(a,d=1,troca=True,n=20,email=None,pin=None):
                 if p=='email':poe_email(a,email)
                 elif p=='pin' and e['email']!=email:a.pg.click('#lock [data-lk="esqueci"]',timeout=5000)
                 elif p=='conta' and not a.auth.sabe(email,pin):a.pg.click('#lock [data-lk="codigo"]',timeout=5000)
-                else:tecla(a,{'codigo':CODIGO,'':str(d)*4,'antigo':str(d)*4}.get(p,pin))
+                else:tecla(a,{'codigo':CODIGO}.get(p,pin))
             a.settle(300)
         except Exception as x:
             if not re.search('navigat|context was destroyed|detached',str(x)):raise
@@ -160,8 +150,6 @@ class App:
         h={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Methods':'*','Access-Control-Allow-Headers':'*','Access-Control-Expose-Headers':'*'}
         if 'supabase.co' in u:
             if r.request.method=='OPTIONS':return r.fulfill(status=204,headers=h)
-            if '/rpc/htcs_por_email' in u:
-                st,j=s.auth.passa(r.request);return r.fulfill(status=st,json=j,headers=h)
             if '/rpc/htcs_excluir_conta' in u:
                 s.excluiu=getattr(s,'excluiu',0)+1;return r.fulfill(status=getattr(s,'excluir',204),body='',headers=h)
             if '/auth/' in u:

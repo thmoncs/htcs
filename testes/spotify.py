@@ -39,10 +39,5 @@ with sync_playwright() as pw:
     r=imp([tres,'[{"ts":']);ok('arquivo ruim: nada entra',r['n']==[0] and not r['pend'] and 'Erro na importação' in r['m'][0],r)
     man={f'm|{i}':[T+i*3600000,'Fulana','Som','Disco',9000,'m'] for i in (1,2,3)}
     r=imp([[e(5),e(20)]],[[e(5),e(20)]],plays=man);ok('manuais trocados um por um: 3 manuais e 2 importados deixam 1 manual',sum(k[0]=='m' for k in r['k'])==1 and len(r['k'])==3,r)
-    # markLib: a senha sai das 40 primeiras chaves; as repetições não podem entrar nela
-    a.pg.evaluate("""()=>{window.__h=[];const d=crypto.subtle.digest.bind(crypto.subtle);crypto.subtle.digest=(n,x)=>{__h.push(new TextDecoder().decode(x));return d(n,x)}}""")
-    mk="async()=>{const {S}=await import('/js/state.js');S.cfg.jo1=0;S.lib={lx:['Fulana','Som','','',1,'']};document.querySelector('#lock')?.remove();__h.length=0;await (await import('/js/import.js')).markLib();return [__h.find(x=>x.startsWith('s|')),Object.keys(S.plays).length]}"
-    um=[e(5,m=f'10:{i:02}') for i in range(45)];imp([um]);v1=a.pg.evaluate(mk);imp([um+[e(s,m=f'10:{i:02}') for i in range(45) for s in (20,50)]]);v2=a.pg.evaluate(mk)
-    ok('a chave da biblioteca não muda com as repetições',v1[0] and v1[0]==v2[0] and v2[1]==135,(v1[1],v2[1],v1[0]==v2[0]))
     ok('sem erros na página',not [x for x in a.err if 'JSON' not in x],a.err[:5]);br.close()
 sys.exit(bool(BAD))

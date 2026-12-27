@@ -2,14 +2,13 @@
 import {safetyCopy} from './copies.js';
 import {jsonp} from './catalog.js';
 import {queueCover} from './covers.js';
-import {JO} from './data/library-seal.js';
 import {autoDurations} from './durations.js';
 import {ALL, CVID, LIB, addPlay, albKey, artKey, baseTitle, group, mainArtist, rebuild, skn, songKey} from './library.js';
 import {render} from './screens.js';
 import {allOrNothing, delPlay, editPlay} from './plays.js';
 import {S, state} from './state.js';
-import {save, softRender} from './sync.js';
-import {$, canZip, lzName, msg, norm, num, okImg, sleep} from './utils.js';
+import {save, softRender, told} from './sync.js';
+import {$, lzName, msg, norm, num, okImg, sleep} from './utils.js';
 
 /* ---------- leitura de ZIP (sem bibliotecas) ---------- */
 async function unzip(blob){
@@ -253,7 +252,7 @@ function parseSoundCloud(rows,meta){
     if(old&&old[5]==='c'&&old[1]!==ar&&S.scm[x.url]?.a)editPlay(key,p=>{p[1]=ar});
     n+=addPlay(key,x.t,ar,x.title,'',ms,'c');
     const ck=norm(songKey([0,ar,x.title])),cv=S.scm[x.url]?.c;
-    if(cv&&!S.covers[ck])S.covers[ck]=cv;
+    if(okImg(cv)&&!S.covers[ck])S.covers[ck]=cv;
   }
   scNote=` SoundCloud: ${num(rows.length)} plays no arquivo.`;
   return n;
@@ -297,23 +296,6 @@ function dedupManual(had){ // had: o que já estava antes desta importação (j�
   return n;
 }
 
-export async function markLib(){
-  if(S.cfg.jo1||!canZip||!window.crypto?.subtle||!ALL.length||!Object.keys(S.lib).length||$('#lock'))return;
-  let L;
-  try{
-    const ks=Object.keys(S.plays).filter(k=>S.plays[k][5]==='s'&&!REP.test(k)).sort((a,b)=>{const x=[...a],y=[...b];for(let i=0;i<x.length&&i<y.length;i++)if(x[i]!==y[i])return x[i].codePointAt(0)-y[i].codePointAt(0);return x.length-y.length}).slice(0,40).join('\n');
-    const b=Uint8Array.from(atob(JO),c=>c.charCodeAt(0)),key=await crypto.subtle.importKey('raw',await crypto.subtle.digest('SHA-256',new TextEncoder().encode(ks)),'AES-GCM',false,['decrypt']);
-    const z=await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},key,b.slice(12));
-    L=JSON.parse(await new Response(new Blob([z]).stream().pipeThrough(new DecompressionStream('gzip'))).text());
-  }catch(e){return}
-  const id=(ar,tr)=>mainArtist(ar)+'|'+lzName(baseTitle(tr)),have=new Set();let i=0,n=0;
-  const rest1=async()=>{if(++i%1500===0)await sleep(0)}; // em pedaços, para não travar a tela
-  for(const p of Object.values(S.plays)){have.add(id(p[1],p[2]));await rest1()}
-  for(const [t,ar,tr,al,ms] of L){const k=id(ar,tr);if(!have.has(k)){have.add(k);n+=addPlay(`a|h|${t}|${norm(tr)}`,t,ar,tr,al,ms,'a')}}
-  for(const x of Object.values(S.lib)){const [ar,tr,al,,ms]=x;await rest1();if(!ar||!tr)continue;const k=id(ar,tr);if(have.has(k))continue;have.add(k);n+=addPlay(`x|${norm(ar)}|${norm(tr)}`,1,ar,tr,al,ms,'x')}
-  S.cfg.jo1=1;await save('plays','cfg');if(n)softRender();
-}
-
 // sem nenhum await: nem a sincronização nem um toque na tela acontecem no meio
 function apply(files,sc,scRows,meta){
   const keep={};for(const st of ['lib','tid','deleted','scm','covers','genre','car'])keep[st]={...S[st]};
@@ -355,9 +337,9 @@ export async function importFiles(list){
     const r=apply(files,sc,scRows,meta);
     if(!r)return msg('Não achei arquivos de histórico do Spotify, do Apple Music ou do SoundCloud aí.');
     const {n,dup}=r;
-    await save('plays','lib','tid','covers','deleted','scm','genre','car');render();setTimeout(()=>autoDurations(),3000);
+    const ok=await save('plays','lib','tid','covers','deleted','scm','genre','car');render();setTimeout(()=>autoDurations(),3000);
     // já busca todas as capas pelo código (150 por pedido), sem esperar aparecerem na tela; elas sincronizam com o celular
     for(const k of CVID.keys())if(!k.startsWith('@'))queueCover(k);
-    msg(`${num(n)} ${n===1?'play novo importado':'plays novos importados'}.`+scNote+(dup?` ${num(dup)} ${dup>1?'plays manuais já estavam':'play manual já estava'} no histórico e ${dup>1?'foram trocados':'foi trocado'} pelo importado.`:'')+(state.libCount?` Biblioteca: ${num(state.libCount)} músicas, ${num(group(LIB,albKey).length)} álbuns, ${num(group(LIB,artKey).length)} artistas.`:''));
+    told(ok,`${num(n)} ${n===1?'play novo importado':'plays novos importados'}.`+scNote+(dup?` ${num(dup)} ${dup>1?'plays manuais já estavam':'play manual já estava'} no histórico e ${dup>1?'foram trocados':'foi trocado'} pelo importado.`:'')+(state.libCount?` Biblioteca: ${num(state.libCount)} músicas, ${num(group(LIB,albKey).length)} álbuns, ${num(group(LIB,artKey).length)} artistas.`:''));
   }catch(e){console.error(e);msg('Erro na importação: '+e.message)}
 }

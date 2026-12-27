@@ -2,7 +2,7 @@
 import {cvMiss, queueCover} from './covers.js';
 import {CC} from './data/countries.js';
 import {mosaico} from './globe.js';
-import {ALL, ALLX, aNm, albArt, albKey, artKey, group, skn, songKey, splitArtists} from './library.js';
+import {ALL, ALLX, aNm, albArt, albKey, artKey, group, skn, songKey, splitRaw} from './library.js';
 import {PLACE, sw, where} from './navigation.js';
 import {NOART, albFacts, artPlace, known, most, oldCC} from './places.js';
 import {render} from './screens.js';
@@ -48,8 +48,8 @@ export function initGlobeData(){
     if(plC.m.has(i))return plC.m.get(i);
     const o=L[i];let r=null;
     if(o){const F=albFacts(),f=F.by.get(o.k);
-      if(!NOART.test(norm(albArt(o.p))))r=splitArtists(albArt(o.p)).length>1?known(norm(albArt(o.p)))||oldCC(norm(albArt(o.p)))||null:null; // dupla com país próprio na lista
-      if(!r)for(const a of splitArtists(albArt(o.p)))if(r=artPlace(a.k,F))break;
+      if(!NOART.test(norm(albArt(o.p))))r=splitRaw(albArt(o.p)).length>1?known(norm(albArt(o.p)))||oldCC(norm(albArt(o.p)))||null:null; // dupla com país próprio na lista
+      if(!r)for(const a of splitRaw(albArt(o.p)))if(r=artPlace(a.k,F))break;
       // coletânea ou artista sem lugar: vale quem aparece nas faixas; por último, o gênero do disco
       if(!r&&f)for(const [k] of [...f.ar].sort((a,b)=>b[1]-a[1]))if(r=artPlace(k,F))break;
       if(!r&&f){const c=most(f.cc,f.n*.5);if(c)r=CC[c]}}
