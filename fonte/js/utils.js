@@ -90,7 +90,8 @@ const drange=(a,b)=>a.getFullYear()===b.getFullYear()?`${a.getDate()} ${MO[a.get
 export const rspan=(a,b)=>{const y=a.getFullYear()===b.getFullYear(),m=y&&a.getMonth()===b.getMonth();
   return m&&a.getDate()===b.getDate()?dshort(a):`${a.getDate()}${m?'':' '+MO[a.getMonth()]}${y?'':' '+a.getFullYear()} – ${dshort(b)}`};
 
-export const num=n=>n.toLocaleString('pt-BR');
+// sempre número: um texto vindo do arquivo ou da nuvem passaria inteiro para a tela
+export const num=n=>Number(n).toLocaleString('pt-BR');
 
 // tempo em formato curto: 1a 4m 6d 12h (só as partes que não forem zero)
 function durHTML(min){

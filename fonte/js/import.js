@@ -8,7 +8,7 @@ import {ALL, CVID, LIB, addPlay, albKey, artKey, baseTitle, group, mainArtist, r
 import {render} from './screens.js';
 import {allOrNothing, delPlay, editPlay} from './plays.js';
 import {S, state} from './state.js';
-import {save, softRender} from './sync.js';
+import {save, softRender, told} from './sync.js';
 import {$, canZip, lzName, msg, norm, num, okImg, sleep} from './utils.js';
 
 /* ---------- leitura de ZIP (sem bibliotecas) ---------- */
@@ -253,7 +253,7 @@ function parseSoundCloud(rows,meta){
     if(old&&old[5]==='c'&&old[1]!==ar&&S.scm[x.url]?.a)editPlay(key,p=>{p[1]=ar});
     n+=addPlay(key,x.t,ar,x.title,'',ms,'c');
     const ck=norm(songKey([0,ar,x.title])),cv=S.scm[x.url]?.c;
-    if(cv&&!S.covers[ck])S.covers[ck]=cv;
+    if(okImg(cv)&&!S.covers[ck])S.covers[ck]=cv;
   }
   scNote=` SoundCloud: ${num(rows.length)} plays no arquivo.`;
   return n;
@@ -355,9 +355,9 @@ export async function importFiles(list){
     const r=apply(files,sc,scRows,meta);
     if(!r)return msg('Não achei arquivos de histórico do Spotify, do Apple Music ou do SoundCloud aí.');
     const {n,dup}=r;
-    await save('plays','lib','tid','covers','deleted','scm','genre','car');render();setTimeout(()=>autoDurations(),3000);
+    const ok=await save('plays','lib','tid','covers','deleted','scm','genre','car');render();setTimeout(()=>autoDurations(),3000);
     // já busca todas as capas pelo código (150 por pedido), sem esperar aparecerem na tela; elas sincronizam com o celular
     for(const k of CVID.keys())if(!k.startsWith('@'))queueCover(k);
-    msg(`${num(n)} ${n===1?'play novo importado':'plays novos importados'}.`+scNote+(dup?` ${num(dup)} ${dup>1?'plays manuais já estavam':'play manual já estava'} no histórico e ${dup>1?'foram trocados':'foi trocado'} pelo importado.`:'')+(state.libCount?` Biblioteca: ${num(state.libCount)} músicas, ${num(group(LIB,albKey).length)} álbuns, ${num(group(LIB,artKey).length)} artistas.`:''));
+    told(ok,`${num(n)} ${n===1?'play novo importado':'plays novos importados'}.`+scNote+(dup?` ${num(dup)} ${dup>1?'plays manuais já estavam':'play manual já estava'} no histórico e ${dup>1?'foram trocados':'foi trocado'} pelo importado.`:'')+(state.libCount?` Biblioteca: ${num(state.libCount)} músicas, ${num(group(LIB,albKey).length)} álbuns, ${num(group(LIB,artKey).length)} artistas.`:''));
   }catch(e){console.error(e);msg('Erro na importação: '+e.message)}
 }

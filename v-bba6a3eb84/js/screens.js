@@ -38,7 +38,7 @@ function renderSearch(m){
 // Opções: capas e fotos dos artistas começam ligadas (fica salvo e sincroniza)
 const OPT_DEF={capas:true,fotos:true};
 
-const optOn=k=>S.cfg['o_'+k]??OPT_DEF[k];
+const optOn=k=>!!(S.cfg['o_'+k]??OPT_DEF[k]);
 
 function applyOpts(){const b=document.body.classList;b.toggle('nocv',!optOn('capas'));b.toggle('noart',!optOn('fotos'))}
 

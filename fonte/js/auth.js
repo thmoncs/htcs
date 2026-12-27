@@ -285,14 +285,29 @@ async function dataOwner(){
   return ls('mbx-owner')||(await dbGet('sync2'))?.user||(await dbGet('shadow'))?.user||'';
 }
 const NEXT='htcs-entrar';
+const KEYS=['mbx-sess','mbx-lock','mbx-erros','mbx-owner','mbx-paises','htcs-diag','htcs-falhas','htcs-bk','htcs-bk-1','htcs-bk-aviso','htcs-sync-ok','htcs-sync-erros','htcs-conf']; // o que é da conta neste aparelho
 // Outra conta: apaga tudo da anterior ANTES de guardar a sessão nova, e recarrega, para nada dela sobrar nem na memória.
 // Se a limpeza falhar ou o app fechar no meio, a conta nova não entra e nada se mistura
 async function switchAccount(j,v){
   lockMsg('Trocando de conta…');
   try{await wipeCopies();await wipeAll()}catch(e){console.error('limpar',e);throw new Error('Não consegui apagar os dados da outra conta. Feche as outras abas do htcs e tente de novo.')}
-  try{for(const k of ['mbx-sess','mbx-lock','mbx-erros','mbx-owner','mbx-paises','htcs-diag','htcs-falhas','htcs-bk','htcs-bk-1','htcs-bk-aviso','htcs-sync-ok','htcs-sync-erros','htcs-conf'])localStorage.removeItem(k);
+  try{for(const k of KEYS)localStorage.removeItem(k);
     localStorage.setItem('mbx-owner',j.user.id);sessionStorage.setItem(NEXT,JSON.stringify({j,v}))}catch(e){}
   location.reload();await new Promise(()=>{});
+}
+// Excluir a conta: primeiro na nuvem (função htcs_excluir_conta, que só apaga a conta de quem chama), depois neste aparelho.
+// Se a nuvem não confirmar, nada é apagado aqui
+export async function deleteAccount(){
+  if(!sess)return;if(!navigator.onLine)return msg('Sem internet. Conecte o aparelho para excluir a conta.');
+  const v=await ask('Excluir sua conta?',`Apaga para sempre a conta ${sess.user.email} e o diário inteiro, na nuvem e neste aparelho. Não dá para desfazer. Se quiser guardar uma cópia, cancele e faça um backup antes. Para confirmar, digite EXCLUIR.`,{ok:'Excluir para sempre',input:'EXCLUIR'});
+  if(v===null)return;if(v.trim().toUpperCase()!=='EXCLUIR')return msg('A conta não foi excluída: faltou digitar EXCLUIR.');
+  msg('Excluindo a conta…');
+  try{await rest('rpc/htcs_excluir_conta',{method:'POST',body:'{}'})}
+  catch(e){console.error('excluir conta',e);return msg('Não consegui confirmar a exclusão. O diário deste aparelho continua aqui. Tente de novo daqui a pouco.')}
+  let ok=true;try{await wipeCopies();await wipeAll()}catch(e){ok=false;console.error('limpar',e)}
+  try{for(const k of KEYS)localStorage.removeItem(k)}catch(e){}
+  if(!ok){setSess(null);return showLock('A conta foi excluída, mas não consegui limpar este aparelho. Apague os dados do site nos ajustes do navegador.')}
+  location.reload();
 }
 // continua a entrada depois de recarregar
 export async function resumeLogin(){

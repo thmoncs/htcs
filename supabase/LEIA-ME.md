@@ -15,3 +15,7 @@ Isso depende de o Supabase mandar um código por e-mail:
 3. Authentication → Sign In / Providers → Email: código de **6** números.
 
 `verificar.sql` só lê: confere a proteção da tabela e conta quantas contas são antigas.
+
+## Recriar o banco
+
+`banco.sql` cria a tabela, a proteção (cada conta só vê as próprias linhas) e os gatilhos. `excluir-conta.sql` cria a função do botão "Excluir conta". A função de borda `playlist` ainda não está guardada aqui.

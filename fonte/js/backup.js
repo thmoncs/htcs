@@ -8,7 +8,7 @@ import {migInfo, oldCopy, putPlay} from './plays.js';
 import {render} from './screens.js';
 import {S, state} from './state.js';
 import {loadPrefs, save} from './sync.js';
-import {$, msg, num, saveFile} from './utils.js';
+import {$, msg, num, okImg, saveFile} from './utils.js';
 
 export async function build(data){
   const parts=['{'],sum=new Sum(),n={};
@@ -47,18 +47,28 @@ export const exportBackup=()=>give('backup-diario-musical.json',{...S,countries:
 export async function exportOld(){const o=await oldCopy();if(!o)return msg('Não há cópia anterior neste aparelho.');return give('historico-antes-da-mudanca.json',{plays:o})}
 
 const isObj=o=>!!o&&typeof o==='object'&&!Array.isArray(o),str=x=>typeof x==='string',num0=x=>Number.isFinite(x);
-const okPlay=p=>Array.isArray(p)&&p.length>=6&&num0(p[0])&&p[0]>0&&p[0]<864e13&&[1,2,3,5].every(i=>str(p[i]))&&!!p[1]&&!!p[2]&&num0(p[4])&&p[4]>=0;
-// o que cada parte do arquivo pode conter; o que não estiver aqui e não for de um tipo conhecido é ignorado
-const OK={plays:okPlay,covers:str,artists:str,genre:str,tid:x=>str(x)||num0(x),ban:str,len:x=>num0(x)&&x>=0,lest:x=>num0(x)&&x>=0,alt:num0,cvm:num0,agen:x=>Array.isArray(x)&&x.every(str),
-  lib:x=>Array.isArray(x)&&str(x[0])&&str(x[1]),lists:x=>isObj(x)&&str(x.name)&&Array.isArray(x.items)&&x.items.every(y=>isObj(y)&&str(y.kind)&&str(y.k)),car:x=>isObj(x)&&num0(x.t),geo:x=>Array.isArray(x)||x===''||x===0,countries:str};
+// prim: texto, número, sim/não ou vazio; flat: um prim, ou uma lista ou objeto só com eles
+const prim=x=>x===null||['string','number','boolean'].includes(typeof x),opt=x=>x===undefined||prim(x),optStr=x=>x==null||str(x);
+const BADK=new Set(['__proto__','constructor','prototype']),okKeys=o=>Object.keys(o).every(k=>!BADK.has(k));
+const flat=x=>prim(x)||(Array.isArray(x)?x.every(prim):isObj(x)&&okKeys(x)&&Object.values(x).every(prim));
+const okPlay=p=>Array.isArray(p)&&p.length>=6&&num0(p[0])&&p[0]>0&&p[0]<864e13&&[1,2,3,5].every(i=>str(p[i]))&&!!p[1]&&!!p[2]&&num0(p[4])&&p[4]>=0&&p.slice(6).every(prim);
+// capa: endereço que o app aceita, 'none' (tirada à mão) ou vazio
+const okCover=x=>x===''||x==='none'||str(x)&&okImg(x);
+const okItem=y=>isObj(y)&&okKeys(y)&&['album','song','artist'].includes(y.kind)&&str(y.k)&&opt(y.n);
+const okList=x=>isObj(x)&&okKeys(x)&&str(x.name)&&Array.isArray(x.items)&&x.items.every(okItem)&&optStr(x.desc)&&optStr(x.banner)&&opt(x.t)&&(x.bpos==null||isObj(x.bpos)&&flat(x.bpos));
+// o que cada parte do arquivo pode conter. Parte sem regra aqui é ignorada
+const OK={plays:okPlay,covers:okCover,artists:str,genre:str,tid:x=>str(x)||num0(x),ban:str,len:x=>num0(x)&&x>=0,lest:x=>num0(x)&&x>=0,alt:num0,cvm:num0,agen:x=>Array.isArray(x)&&x.every(str),
+  lib:x=>Array.isArray(x)&&str(x[0])&&str(x[1])&&[2,3,5].every(i=>optStr(x[i]))&&x.every(prim),lists:okList,car:x=>isObj(x)&&num0(x.t)&&[x.ms,x.n].every(v=>v==null||num0(v))&&flat(x),
+  geo:x=>x===''||x===0||Array.isArray(x)&&num0(x[0])&&num0(x[1])&&x.every(prim),countries:str,
+  scm:x=>x===null||isObj(x)&&flat(x)&&optStr(x.a)&&(x.c==null||okCover(x.c)),cfg:(x,k)=>/^(nm|co)\|/.test(k)?str(x):flat(x),cvx:prim,deleted:prim,ratings:flat};
 // Lê e confere o arquivo inteiro, sem mexer em nada
 export async function readBackup(file){
   let j;try{j=JSON.parse(await file.text())}catch(e){throw new Error('o arquivo está incompleto ou não é um backup. Nada foi alterado.')}
   if(!isObj(j)||!isObj(j.plays))throw new Error('não é um backup deste app. Nada foi alterado.');
   if(j._backup){const r=await sumOf(j);if(r.sha!==j._backup.sha)throw new Error('o arquivo foi danificado ou editado. Nada foi alterado.')}
   const out={};let bad=0;
-  for(const st of [...Object.keys(S),'countries']){if(j[st]===undefined)continue;if(!isObj(j[st])){bad++;continue}
-    const f=OK[st]||(()=>true),o=out[st]={};for(const k of Object.keys(j[st]))if(k!=='__proto__'&&f(j[st][k]))o[k]=j[st][k];else bad++}
+  for(const st of [...Object.keys(S),'countries']){if(j[st]===undefined||!OK[st])continue;if(!isObj(j[st])){bad++;continue}
+    const f=OK[st],o=out[st]={};for(const k of Object.keys(j[st]))if(k!=='__proto__'&&f(j[st][k],k))o[k]=j[st][k];else bad++}
   const n=Object.keys(out.plays).length;if(!n&&Object.keys(j.plays).length)throw new Error('nenhuma reprodução do arquivo pôde ser lida. Nada foi alterado.');
   return {data:out,n,bad,sealed:!!j._backup};
 }

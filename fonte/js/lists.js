@@ -6,7 +6,7 @@ import {PLACE, putBack, scrolls, where} from './navigation.js';
 import {render, subTop} from './screens.js';
 import {find} from './search.js';
 import {OPEN, S, state} from './state.js';
-import {save} from './sync.js';
+import {save, told} from './sync.js';
 import {albumCards, artLine, ask, enter, songLine, tabsHTML} from './ui.js';
 import {$, calm, esc, msg, nOf, okImg} from './utils.js';
 
@@ -61,22 +61,22 @@ export async function renAlbum(k){
   const v=await ask('Mudar nome do álbum',`“${aNm(k,p[3])}” passa a aparecer com o nome que você escolher. Plays, capa e todo o resto continuam iguais.${old?' Deixe vazio para voltar ao nome original.':''}`,{ok:'Salvar',input:'Novo nome'});
   if(v===null)return;const n=v.trim().slice(0,120);if(!n&&!old)return;
   if(n&&n!==p[3])S.cfg['nm|'+k]=n;else delete S.cfg['nm|'+k];
-  save('cfg');lkeep();msg(n?'Nome trocado.':'Nome original de volta.');
+  const ok=save('cfg');lkeep();told(await ok,n?'Nome trocado.':'Nome original de volta.');
 }
 
 const lhas=(L,t)=>L.items.findIndex(x=>x.kind===t.kind&&x.k===t.k);
 
+let saving; // a gravação da última troca na lista
 // põe ou tira; devolve true se entrou
 function ltoggle(id,t){
   const L=S.lists[id],i=lhas(L,t),items=[...L.items];
   if(i>=0){lastUn={id,i,it:items[i]};items.splice(i,1)}else items.push({kind:t.kind,k:t.k,n:itemName(t.kind,t.k)});
-  S.lists[id]={...L,items,t:Date.now()};save('lists');return i<0;
+  S.lists[id]={...L,items,t:Date.now()};saving=save('lists');return i<0;
 }
 
-export function lsay(id,t){
+export async function lsay(id,t){
   const n=itemName(t.kind,t.k),on=ltoggle(id,t),L=S.lists[id];if(inList())lkeep();
-  msg(on?`${n} entrou em “${L.name}”.`:`${n} saiu de “${L.name}”.`);
-  if(!on)$('#msg').insertAdjacentHTML('beforeend','<button type="button" data-undol>Desfazer</button>');
+  if(told(await saving,on?`${n} entrou em “${L.name}”.`:`${n} saiu de “${L.name}”.`)&&!on)$('#msg').insertAdjacentHTML('beforeend','<button type="button" data-undol>Desfazer</button>');
 }
 
 // no menu ⋮: escolher a lista
@@ -88,7 +88,7 @@ export function listChoices(){
 
 export async function listDel(id){
   const L=S.lists[id];if(!L||!await ask(`Excluir “${L.name}”?`,'Só a lista é apagada. As músicas, os álbuns e os artistas continuam no diário.',{ok:'Excluir'}))return;
-  delete S.lists[id];if(state.list===id)state.list='';save('lists');render();scrollTo(0,0);msg('Lista excluída.');
+  delete S.lists[id];if(state.list===id)state.list='';const ok=save('lists');render();scrollTo(0,0);told(await ok,'Lista excluída.');
 }
 
 /* folha que sobe de baixo: edit = nome e banner; pick = escolher a imagem; add = pôr itens na lista */
@@ -173,8 +173,8 @@ function lsSave(){
   const nw=!LS.id,id=LS.id||'l'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),old=S.lists[id]||{items:[]},add=LS.add;
   S.lists[id]={...old,name,desc:d.desc.trim(),banner:d.banner,bpos:bposOf(d.bpos),t:Date.now()};
   if(add&&lhas(S.lists[id],add)<0)S.lists[id].items=[...old.items,{...add,n:itemName(add.kind,add.k)}];
-  save('lists');lsClose();
-  if(add){msg(`${itemName(add.kind,add.k)} entrou em “${name}”.`);if(state.tab==='Buscar'&&!state.song&&!state.album&&!state.artist)lkeep();return}
+  const ok=save('lists');lsClose();
+  if(add){ok.then(x=>told(x,`${itemName(add.kind,add.k)} entrou em “${name}”.`));if(state.tab==='Buscar'&&!state.song&&!state.album&&!state.artist)lkeep();return}
   if(nw){PLACE.set(where(),{limit:state.limit,...scrolls()});state.list=id;delete OPEN.tb;render();scrollTo(0,0);enter()}else lkeep()
 }
 

@@ -29,7 +29,7 @@ const metricSeg=()=>`<div class="seg seg2">${[['t','Tempo'],['p','Plays']].map((
 
 // ---------- no carro (CarPlay e Bluetooth) ----------
 function carHTML(a,b){
-  const L=Object.values(S.car||{}).filter(o=>o.t>=a&&o.t<=b);if(!L.length)return '';
+  const L=Object.values(S.car||{}).filter(o=>o&&o.t>=a&&o.t<=b).map(o=>({t:+o.t,ms:+o.ms||0,n:+o.n||0,cp:o.cp}));if(!L.length)return '';
   const ms=L.reduce((x,o)=>x+o.ms,0),n=L.reduce((x,o)=>x+o.n,0),bt=L.filter(o=>!o.cp).reduce((x,o)=>x+o.ms,0);
   const day=new Map();for(const o of L){const k=dkey(new Date(o.t));day.set(k,(day.get(k)||0)+o.ms)}
   const [bk,top]=[...day].reduce((x,y)=>y[1]>x[1]?y:x),pb=ms?Math.round(bt/ms*100):0;

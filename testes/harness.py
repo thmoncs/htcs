@@ -3,6 +3,12 @@ import sys,json,re,time,threading,functools,http.server,io,hashlib,datetime
 from playwright.sync_api import sync_playwright
 class H(http.server.SimpleHTTPRequestHandler):
     def log_message(s,*a):pass
+if __import__('os').environ.get('MOTOR')=='webkit': # o motor do Safari: MOTOR=webkit python3 testes/entrar.py
+    from playwright.sync_api import Playwright
+    class _W:
+        def __init__(s,m):s.m=m
+        def launch(s,**k):return s.m.launch()
+    Playwright.chromium=property(lambda s:_W(s.webkit))
 def srv(d):
     s=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(H,directory=d));threading.Thread(target=s.serve_forever,daemon=True).start();return f'http://localhost:{s.server_port}/index.html'
 PASTA=__import__('os').environ.get('PASTA') or __import__('os').path.join(__import__('os').path.dirname(__import__('os').path.abspath(__file__)),'..','fonte')
@@ -156,6 +162,8 @@ class App:
             if r.request.method=='OPTIONS':return r.fulfill(status=204,headers=h)
             if '/rpc/htcs_por_email' in u:
                 st,j=s.auth.passa(r.request);return r.fulfill(status=st,json=j,headers=h)
+            if '/rpc/htcs_excluir_conta' in u:
+                s.excluiu=getattr(s,'excluiu',0)+1;return r.fulfill(status=getattr(s,'excluir',204),body='',headers=h)
             if '/auth/' in u:
                 if s.auth.fora:return r.abort('internetdisconnected')
                 st,j=s.auth.responde(r.request);return r.fulfill(status=st,json=j,headers=h)

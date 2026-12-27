@@ -17,7 +17,7 @@ const barLine=()=>Math.floor($('#bar .bp').getBoundingClientRect().top-10);
 const shortName=n=>{const a=String(n).trim().split(/\s+[-–—|\/•]\s+|:\s+|\s+[([]/)[0].trim();return a.length>1?a:n};
 
 const NFIT=[['.sb .cd .nm',[[12.5,1.2,1],[11,1.13,2],[10.3,1.13,2]]],
-  ['.sb .alb .tl .t',[[11.5,1.22,3],[10.5,1.22,3],[9.8,1.22,3]]],
+  ['.sb .alb .tl .t',[[11.5,1.22,2],[10.5,1.22,2],[9.8,1.22,2]]],
   ['.sb .alb>.t.mu',[[11,1.3,1],[10.2,1.3,1],[9.4,1.3,1],[8.8,1.3,1]]],
   ['.sb .lr .tx>span:first-child',[[15,1.2,1],[14,1.2,2],[12.5,1.2,2]]]];
 

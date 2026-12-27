@@ -1,5 +1,5 @@
 // Painel "Sincronizar" das Opções: estado, última vez, o que falta enviar, aparelhos e erros
-import {canLink, myLink, rest, sess} from './auth.js';
+import {canLink, deleteAccount, myLink, rest, sess} from './auth.js';
 import {sbOn} from './config.js';
 import {pend, unsent} from './plays.js';
 import {S, state} from './state.js';
@@ -101,7 +101,8 @@ export function drawSync(){
     <h3 class="sy-h" aria-level="2">Aparelhos conectados</h3><div class="sy-d"></div>
     <div class="sy-e"></div>
     ${canLink()?'<h3 class="sy-h" aria-level="2">Aba anônima</h3><p class="mu">Salve um favorito com a sua conta: abrindo por ele, só pede os 6 números. Ele leva o seu e-mail, então não mande para outras pessoas.</p><p><button data-meulink>Criar favorito</button></p>':''}
-    <p style="margin-bottom:0"><button class="lk mu" data-logout>Sair deste aparelho</button></p>`}
+    <p style="margin-bottom:0"><button class="lk mu" data-logout>Sair deste aparelho</button></p>
+    <p style="margin-bottom:0"><button class="lk mu" data-delacc>Excluir conta</button></p>`}
   put('.sy-s',`<span class="sy-i" aria-hidden="true">${ic}</span>${esc(s)}`);put('.sy-m',esc(more));
   if(!open)return; // fechado: não conta nem busca nada
   put('.sy-u',em?day(em):'ainda não aconteceu neste aparelho');
@@ -112,7 +113,7 @@ export function drawSync(){
   readDevs();
 }
 export function initSyncPanel(){
-  document.addEventListener('click',e=>{if(e.target.closest('[data-meulink]'))myLink()});
+  document.addEventListener('click',e=>{if(e.target.closest('[data-meulink]'))myLink();if(e.target.closest('[data-delacc]'))deleteAccount()});
   addEventListener('online',drawSync);addEventListener('offline',drawSync);
   document.addEventListener('toggle',e=>{if(e.target.dataset?.sec==='osyn'&&e.target.open)drawSync()},true);
   setInterval(()=>{if(!document.hidden&&isOpen())drawSync()},30000);

@@ -11,3 +11,14 @@ jobs:
         with: {python-version: '3.12'}
       - run: pip install playwright pillow && playwright install --with-deps chromium
       - run: python3 testes/rodar.py
+  safari: # motor do Safari. Por enquanto só avisa, não reprova
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    continue-on-error: true
+    env: {MOTOR: webkit}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install playwright pillow && playwright install --with-deps webkit
+      - run: cd testes && python3 entrar.py && python3 perdas.py && python3 excluir.py

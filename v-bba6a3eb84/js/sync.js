@@ -10,10 +10,13 @@ import {SORTS, VIEWS, render} from './screens.js';
 import {allPending, cloudText, confirmed, fromCloud, healed, lostBlocks as lostPlays, setPlays, unsent} from './plays.js';
 import {S, state} from './state.js';
 import {drawSync, noteErr, noteOk} from './syncpanel.js';
-import {$, canZip, num, pool, sleep, unzipT, zip} from './utils.js';
+import {$, canZip, msg, num, pool, sleep, unzipT, zip} from './utils.js';
 
 // salva neste aparelho e avisa a sincronização que algo mudou
 export function save(...keys){keys.forEach(k=>SYNC.includes(k)&&dirty.add(k));const p=saveLocal(...keys);if(sess&&sbOn())queueSync();return p}
+
+// "Salvou" só aparece se salvou. Se falhou, fica na tela o aviso do erro (saveFailed). Sem banco no navegador, com conta aberta, o que vale é a nuvem
+export const told=(ok,t)=>{if(ok||!state.db&&sess){msg(t);return true}if(!state.db)msg('Este navegador não deixou salvar. Isto some quando o app fechar.');return false};
 
 const SYNC=['plays','ratings','covers','cfg','artists','deleted','lib','genre','agen','car','tid','cvx','len','lest','geo','ban','cvm','lists'];
 

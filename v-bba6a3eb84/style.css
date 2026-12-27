@@ -1130,7 +1130,7 @@ body.mzv #mz,body.mzv #mzg{display:block}
   text-align:center;
   white-space:nowrap;
 }
-#mzn span{display:block;font-size:9px;line-height:1.3;color:#8a8a8a;text-transform:uppercase}
+#mzn span{display:block;font-size:11px;line-height:1.3;color:#8a8a8a;text-transform:uppercase}
 #mzn b{display:block;font-size:15px;line-height:1.3;font-weight:700;color:#e6e6e6}
 /* capas de verdade sobre as figuras, quando a parede está de perto (em cores) */
 #mze{
@@ -1246,7 +1246,7 @@ body.mzv #mz,body.mzv #mzg{display:block}
 .bars>i{flex:1;min-width:2px;border-radius:3px 3px 0 0;cursor:pointer;transition:background .15s}
 .bars>i.pk{background:#8a8a8a}
 .bars>i:hover,.bars>i.sel{background:var(--ac)}
-.kpi span{font-size:10px;letter-spacing:1px;line-height:1.3;color:var(--mu);text-transform:uppercase}
+.kpi span{font-size:11px;letter-spacing:.6px;line-height:1.3;color:var(--mu);text-transform:uppercase}
 .kpi b::first-letter{text-transform:uppercase}
 .kpi small{font-size:12px;line-height:1.3;color:var(--mu)}
 @media (max-width:600px){
@@ -2463,3 +2463,11 @@ input[type=search]+.vbar{margin-top:var(--g)}
 #syncbox .sy-m:empty{display:none}
 .card .sy-h{margin:18px 0 4px;font-size:14px}
 #syncbox .two{margin-top:12px}
+/* área de toque maior que o desenho: o dedo acerta sem mudar o visual */
+:is(.hbk,#main>button[data-back],.vt button,[data-logout]){position:relative}
+:is(.hbk,#main>button[data-back],.vt button,.alb .tl .dots)::after{content:'';position:absolute}
+:is(.hbk,#main>button[data-back])::after{inset:-5px -4px}
+.vt button::after{inset:-4px -2px}
+.alb .tl .dots::after{inset:-8px 0 -8px -14px}
+.lk[data-logout]::after{inset:-13px -6px}
+@media (max-width:350px){.kpi span{font-size:10px;letter-spacing:.2px}}
