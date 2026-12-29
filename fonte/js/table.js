@@ -5,7 +5,7 @@
 import {safetyCopy} from './copies.js';
 import {CC} from './data/countries.js';
 import {csv, unzip} from './import.js';
-import {baseTitle, mainArtist, rebuild, songId, songKey, splitArtists, splitRaw} from './library.js';
+import {baseTitle, mainArtist, rebuild, songId, songKey, splitArtists, splitRaw, isNew, stamp} from './library.js';
 import {allOrNothing, delPlay, editPlay, putPlay} from './plays.js';
 import {render} from './screens.js';
 import {S, state} from './state.js';
@@ -152,9 +152,9 @@ function known(){
 function put(list,name){
   const old={};for(const st of ['deleted','covers','cvx','genre','alt','agen','geo','lists'])old[st]={...S[st]};
   try{return allOrNothing(()=>{
-    const ix=known(),lists=new Map(),n={add:0,upd:0,had:0,plays:0},was=new Map();let i=0;
+    const ix=known(),lists=new Map(),n={add:0,upd:0,had:0,plays:0},was=new Map(),now=Date.now();let i=0;
     for(const k in S.plays)if(k.startsWith(PRE)&&MORE.test(k)){const b=k.replace(MORE,'');was.set(b,Math.max(was.get(b)||1,+k.slice(b.length+3)))}
-    for(const x of list){i++;delPlay('lb|'+songId(x.ar,x.tr)); // o play automático da biblioteca dá lugar ao da tabela
+    for(const x of list){i++;const mark=isNew(x.ar,x.tr)?p=>stamp(p,now-i):p=>p;delPlay('lb|'+songId(x.ar,x.tr)); // o play automático da biblioteca dá lugar ao da tabela
       // do artista principal: foto (a escolhida à mão nunca muda), estilos e país
       if(x.ft_||x.es.length||x.pa){const l=splitArtists(x.main),k=l.length===1?l[0].k:norm(x.main);
         if(x.ft_&&!S.cfg['cm|@'+k]){S.covers['@'+k]=x.ft_;S.cvx['@'+k]=1}
@@ -162,7 +162,7 @@ function put(list,name){
       if(x.fx>0&&x.al)S.alt[norm(x.aa+'|'+x.al)]=x.fx;
       let sk=norm(songKey([0,x.ar,x.tr]));const toList=()=>{for(const l of x.li){if(!lists.has(l))lists.set(l,new Map());lists.get(l).set(sk,baseTitle(x.tr))}};
       // com data: os plays a mais ficam de segundo em segundo, no mesmo dia
-      if(x.t){let c=0;for(let j=0;j<x.c;j++){const t=x.t+j*1000,k=`m|${t}|${norm(x.ar)}|${norm(x.tr)}`;if(!S.plays[k]){delete S.deleted[k];putPlay(k,[t,x.ar,x.tr,x.al,x.ms,'m',x.aa]);c++}}if(c)n.add++;n.plays+=c}
+      if(x.t){let c=0;for(let j=0;j<x.c;j++){const t=x.t+j*1000,k=`m|${t}|${norm(x.ar)}|${norm(x.tr)}`;if(!S.plays[k]){delete S.deleted[k];putPlay(k,mark([t,x.ar,x.tr,x.al,x.ms,'m',x.aa]));c++}}if(c)n.add++;n.plays+=c}
       else{
         const key=`${PRE}${norm(x.ar)}|${norm(x.tr)}|${norm(x.al)}`,h=ix.get(mainArtist(x.ar)+'|'+bareT(x.tr)),p=[i,x.ar,x.tr,x.al,x.ms,'x',x.aa,name];
         const kj=j=>j>1?key+'|@@'+j:key;
@@ -171,7 +171,7 @@ function put(list,name){
           for(let j=1;j<=Math.max(top,x.c);j++){const k=kj(j);
             if(j>x.c)delPlay(k);else if(S.plays[k])editPlay(k,o=>{o.splice(1,7,...p.slice(1))});else{delete S.deleted[k];putPlay(k,[...p])}}}
         else if(h&&x.ft.every(a=>h.s.includes(lzName(a)))){n.had++;sk=h.k;toList();continue} // já tem play no diário, com os mesmos artistas: não conta de novo
-        else{n.add++;n.plays+=x.c;for(let j=1;j<=x.c;j++){delete S.deleted[kj(j)];putPlay(kj(j),[...p])}} // está na tabela que você escolheu agora: volta, mesmo que já tenha sido excluída
+        else{n.add++;n.plays+=x.c;for(let j=1;j<=x.c;j++){delete S.deleted[kj(j)];putPlay(kj(j),mark([...p]))}} // está na tabela que você escolheu agora: volta, mesmo que já tenha sido excluída
       }
       toList();
       // capa: a do álbum só se ele ainda não tem; a da música, a da tabela. A escolhida à mão nunca muda
@@ -220,9 +220,9 @@ async function importPlaylists(l){
   if(!add.length)return msg(`Nada novo: ${of}, e todas já têm play.`);
   if(!await ask(`Adicionar ${some(add.length,'música nova','músicas novas')}?`,`São ${of}.${obs} ${add.length===1?'A nova conta 1 play, sem data.':'Cada música nova conta 1 play, sem data.'}`,{ok:'Adicionar'}))return;
   await safetyCopy('antes de importar playlists');
-  const old={};for(const st of ['deleted','covers','cvx'])old[st]={...S[st]};let n=0;
+  const old={};for(const st of ['deleted','covers','cvx'])old[st]={...S[st]};let n=0;const now=Date.now();
   try{allOrNothing(()=>{ // confere de novo: a sincronização pode ter trazido plays enquanto a pergunta estava aberta
-    for(const x of fresh(list).add){const k='lb|'+songId(x.ar,x.tr);delete S.deleted[k];putPlay(k,[++n,x.ar,x.tr,x.al,x.ms,'x',x.al?x.as[0]:'',x.name]);
+    for(const x of fresh(list).add){const k='lb|'+songId(x.ar,x.tr);delete S.deleted[k];putPlay(k,[++n,x.ar,x.tr,x.al,x.ms,'x',x.al?x.as[0]:'',x.name,now-n]);
       if(x.cv&&x.al){const c=norm(x.as[0]+'|'+x.al);if(!S.cfg['cm|'+c]&&!okImg(S.covers[c])){S.covers[c]=x.cv;S.cvx[c]=1}}}
     rebuild()})}catch(e){Object.assign(S,old);rebuild();throw e}
   const ok=await save('plays','deleted','covers','cvx');render();

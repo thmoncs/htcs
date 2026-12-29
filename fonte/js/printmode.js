@@ -9,7 +9,7 @@ let was=null; // como a tela estava antes; null = desligado
 export const printing=()=>!!was;
 
 const can=()=>!was&&!$('#lock')&&!$('#pop')&&!$('#ask')&&!$('#lsh')&&!$('#bsh')&&!document.body.classList.contains('mz')
-  &&(state.song||state.album||state.artist||state.list||['Músicas','Álbuns','Artistas','Estatísticas'].includes(state.tab)||state.sub1==='dia');
+  &&(state.song||state.album||state.artist||state.list||['Músicas','Álbuns','Artistas','Estatísticas'].includes(state.tab)||['dia','recentes'].includes(state.sub1));
 const rect=x=>x.getBoundingClientRect();
 
 function open(){

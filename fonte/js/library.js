@@ -7,12 +7,33 @@ import {S, state} from './state.js';
 import {tCache} from './stats.js';
 import {$, lzName, norm, okImg, titleCase} from './utils.js';
 
-// play: [timestamp, artista, faixa, álbum, ms, fonte]
+// play: [timestamp, artista, faixa, álbum, ms, fonte, artista do álbum, nome da playlist ou tabela, quando foi adicionada]. Os três últimos podem faltar
 export function addPlay(key,t,ar,tr,al,ms,src){
   if(!t||!tr||!ar||S.deleted[key])return 0;
   const old=S.plays[key];
   if(old){if(!old[3]&&al)editPlay(key,p=>{p[3]=al});return 0}
   putPlay(key,[t,ar,tr,al||'',ms||0,src]);return 1;
+}
+
+// ---------- adições recentes ----------
+// p[8]: a hora em que você adicionou a música (não a hora em que ouviu). Só vai no play de música que ainda não estava no diário.
+// Históricos importados e a biblioteca não têm: não foram adicionados um a um
+let KN=null; // as músicas que já estavam aqui antes desta adição
+export function isNew(ar,tr){if(KN?.all!==ALLX)KN={all:ALLX,s:new Set(group(ALLX,songKey).map(o=>o.k))};return !KN.s.has(norm(songKey([0,ar,tr])))}
+export const stamp=(p,at)=>{p[6]||='';p[7]||='';p[8]=at;return p};
+// música adicionada por você: à mão, pela busca ou por link. i: posição no álbum ou na playlist, para a lista sair na mesma ordem
+export function addMine(key,t,ar,tr,al,ms,i=0){
+  const novo=isNew(ar,tr),n=addPlay(key,t,ar,tr,al,ms,'m');if(n&&novo)stamp(S.plays[key],Date.now()-i);return n;
+}
+// [{k, p, t: quando entrou}], da mais nova para a mais antiga. O que foi adicionado antes de existir a marca usa a data do
+// primeiro play, se foi você que pôs esse play
+let AD=null;
+export function recentAdds(){
+  if(AD?.all===ALL)return AD.v;const m=new Map();
+  for(const p of ALL){const k=skn(p);let o=m.get(k);if(!o)m.set(k,o={k,p,t:0,old:null});
+    if(typeof p[8]==='number'&&p[8]>o.t&&p[8]<864e13)o.t=p[8];if(dated(p))o.old=p}
+  const v=[];for(const o of m.values()){const t=o.t||(o.old?.[5]==='m'?o.old[0]:0);if(t)v.push({k:o.k,p:o.p,t})}
+  AD={all:ALL,v:v.sort((a,b)=>b.t-a.t)};return AD.v;
 }
 
 // Se está na biblioteca, foi ouvida: a música da biblioteca sem nenhum play conta 1, sem data (chave lb|artista|música). Só acrescenta.

@@ -27,7 +27,7 @@ with sync_playwright() as pw:
     ok('uma pergunta só para todas, com as contas certas','Adicionar 3 músicas novas?' in q and '8 músicas em 2 playlists' in q and '4 já têm play' in q and '1 aparece repetida' in q,q)
     ok('os plays que já existiam não mudam',all(B.get(k)==p for k,p in A.items()))
     ok('entram só as novas, com 1 play cada',sorted(p[2] for p in N.values())==['Nova','Ouvida','さよなら'] and '3 músicas novas adicionadas' in m,(N,m))
-    p=next(p for p in N.values() if p[2]=='Nova');ok('artistas, álbum, duração e sem data',p[1:]==['Tyler, The Creator feat. Kali Uchis','Nova','Flor',180386,'x','Tyler, The Creator','um'] and p[0]<1e6,p)
+    p=next(p for p in N.values() if p[2]=='Nova');ok('artistas, álbum, duração e sem data',p[1:8]==['Tyler, The Creator feat. Kali Uchis','Nova','Flor',180386,'x','Tyler, The Creator','um'] and p[0]<1e6 and p[8]>1e12,p)
     q,m=manda(a,('um.csv',P1),('vazia.csv',C),('dois.csv',P2));ok('mandar de novo (com uma playlist vazia no meio) não muda nada',not q and 'Nada novo: 8 músicas em 2 playlists' in m and plays(a)==B,m)
     q,m=manda(a,('t.csv','Música,Artista\nDe Tabela,Fulano\n'),('tres.csv',csv(('Mais Uma','Gente','',3))));h.c('#ask [type=submit]')(a);a.settle(1200);V=[p[2] for p in plays(a).values()];ok('tabela comum e playlist juntas','Mais Uma' in V and 'De Tabela' in V,m)
     # o play de verdade que chega depois toma o lugar do play sem data

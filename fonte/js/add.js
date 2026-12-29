@@ -1,6 +1,6 @@
 // Adicionar músicas: por busca, por link ou à mão
 import {PL_RE, itunes, playlistFromLink, soundcloud, spotifyTitle} from './catalog.js';
-import {addPlay, baseTitle, rebuild, songKey} from './library.js';
+import {addMine, baseTitle, rebuild, songKey} from './library.js';
 import {S} from './state.js';
 import {save, told} from './sync.js';
 import {tableHTML} from './table.js';
@@ -88,7 +88,7 @@ export async function pick(i){
     const ms=parseTime(v);if(ms)x.trackTimeMillis=ms;
   }
   if(!x.trackName||x.wrapperType==='collection')return addAlbum(x,t);
-  if(!addPlay(`m|${t}|${norm(ar)}|${norm(x.trackName)}`,t,ar,x.trackName,al,x.trackTimeMillis,'m'))return msg('Essa já está registrada nesse horário.');
+  if(!addMine(`m|${t}|${norm(ar)}|${norm(x.trackName)}`,t,ar,x.trackName,al,x.trackTimeMillis))return msg('Essa já está registrada nesse horário.');
   rebuild();told(await save('plays'),`Adicionada: ${x.trackName}, de ${ar}.`);
 }
 
@@ -97,7 +97,7 @@ async function addScTracks(x,t){
   let n=0;
   x.scTracks.forEach((y,i)=>{
     const tt=t+i*1000;
-    n+=addPlay(`m|${tt}|${norm(y.artist)}|${norm(y.title)}`,tt,y.artist,y.title,y.album||'',y.duration,'m');
+    n+=addMine(`m|${tt}|${norm(y.artist)}|${norm(y.title)}`,tt,y.artist,y.title,y.album||'',y.duration,i);
     const k=y.album?norm(y.artist+'|'+y.album):norm(songKey([0,y.artist,y.title]));
     if(!S.covers[k]&&/^https:\/\/[^'"()\s]+$/.test(y.art))S.covers[k]=y.art;
   });
@@ -115,7 +115,7 @@ async function addAlbum(x,t){
   // sem lista de faixas (ex.: playlist do SoundCloud): registra o álbum como um item só
   if(!tracks.length)tracks=[{trackName:al,trackTimeMillis:x.trackTimeMillis}];
   let n=0;
-  tracks.forEach((y,i)=>{n+=addPlay(`m|${t+i*1000}|${norm(ar)}|${norm(y.trackName)}`,t+i*1000,ar,y.trackName,al,y.trackTimeMillis,'m')});
+  tracks.forEach((y,i)=>{n+=addMine(`m|${t+i*1000}|${norm(ar)}|${norm(y.trackName)}`,t+i*1000,ar,y.trackName,al,y.trackTimeMillis,i)});
   rebuild();told(await save('plays'),n?`Álbum adicionado: ${al} (${n} ${n>1?'músicas':'item'}).`:'Esse álbum já está registrado nesse horário.');
 }
 
@@ -130,7 +130,7 @@ export function initAdd(){
     const ar=f.ar.trim(),tr=f.tr.trim();
     const ms=parseTime(f.dur);
     if(f.dur&&f.dur.trim()&&!ms)return msg('Duração inválida. Digite minutos e segundos: 345 ou 3:45.');
-    if(!addPlay(`m|${t}|${norm(ar)}|${norm(tr)}`,t,ar,tr,f.al.trim(),ms,'m'))return msg('Essa já está registrada, ou falta preencher algo.');
+    if(!addMine(`m|${t}|${norm(ar)}|${norm(tr)}`,t,ar,tr,f.al.trim(),ms))return msg('Essa já está registrada, ou falta preencher algo.');
     rebuild();const ok=await save('plays');
     e.target.tr.value='';e.target.dur.value='';e.target.tr.focus();
     told(ok,`Adicionada: ${tr}, de ${ar}${ms?` (${fmtTime(ms)})`:''}.`);

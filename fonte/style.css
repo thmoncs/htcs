@@ -1519,7 +1519,7 @@ input[type=search]+.vbar{margin-top:var(--g)}
 /* ===================== Buscar e Listas ===================== */
 .sb.hub .grid.hg{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:0}
 @media (min-width:601px){
-  .sb.hub .grid.hg{grid-template-columns:repeat(5,minmax(0,1fr))}
+  .sb.hub .grid.hg{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
 .sb.lcs .grid.lg{grid-template-columns:minmax(0,1fr);gap:var(--g);padding:0}
 @media (min-width:601px){
@@ -2420,6 +2420,7 @@ input[type=search]+.vbar{margin-top:var(--g)}
 #syncbox .sy-m{margin:0 0 8px}
 #syncbox .sy-m:empty{display:none}
 .card .sy-h{margin:18px 0 4px;font-size:14px}
+.opx .ovs summary{min-height:44px;font-size:14px}
 #syncbox .two{margin-top:12px}
 /* área de toque maior que o desenho: o dedo acerta sem mudar o visual */
 :is(.hbk,#main>button[data-back],.vt button,[data-logout]){position:relative}
