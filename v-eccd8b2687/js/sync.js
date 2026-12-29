@@ -7,7 +7,7 @@ import {ALL, ALLX, libPlays, rebuild} from './library.js';
 import {safetyCopy} from './copies.js';
 import {inAdd, putBack, scrolls} from './navigation.js';
 import {oldCountries, putOldC} from './places.js';
-import {SORTS, VIEWS, render} from './screens.js';
+import {SORTS, VIEWS, render, setRank} from './screens.js';
 import {allPending, cloudText, confirmed, fromCloud, healed, lostBlocks as lostPlays, setPlays, unsent} from './plays.js';
 import {S, state} from './state.js';
 import {drawSync, noteErr, noteOk} from './syncpanel.js';
@@ -201,9 +201,9 @@ export async function snapOpen(mP){
 }
 
 // jeito de ver e ordem das listas também ficam na conta
-export const savePrefs=()=>{S.cfg.pview=state.view;S.cfg.psort=state.sortBy;save('cfg')};
+export const savePrefs=()=>{S.cfg.pview=state.view;S.cfg.psort=state.sortBy;S.cfg.prank=state.rankBy;save('cfg')};
 
-export function loadPrefs(){if(VIEWS.includes(S.cfg.pview))state.view=S.cfg.pview;if(SORTS.some(x=>x[0]===S.cfg.psort))state.sortBy=S.cfg.psort;
+export function loadPrefs(){if(VIEWS.includes(S.cfg.pview))state.view=S.cfg.pview;if(SORTS.some(x=>x[0]===S.cfg.psort))state.sortBy=S.cfg.psort;setRank(S.cfg.prank);
   try{localStorage.setItem('htcs-view2',state.view);localStorage.setItem('htcs-sort',state.sortBy)}catch(e){}}
 
 // atualiza a tela com o que chegou, sem apagar o que você está digitando

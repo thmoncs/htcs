@@ -2,12 +2,13 @@
 import {backupHTML} from './backup.js';
 import {diagHTML} from './diag.js';
 import {renderAdd} from './add.js';
-import {itemStats, renderReport} from './charts.js';
+import {closePrint} from './printmode.js';
+import {itemStats, renderReport, setMetric} from './charts.js';
 import {cover, coverFill, ensureCover} from './covers.js';
 import {mosaicoSync, warmPlaces} from './globe-data.js';
 import {
   ALL, ALLX, aNm, akn, albArt, albKey, allNames, artKey, artName, askDiscs, baseTitle, dated,
-  discs, group, hasArtist, skn, songKey
+  discs, group, hasArtist, recentAdds, skn, songKey
 } from './library.js';
 import {SVGP, lcount, listAll, renderList, renderLists} from './lists.js';
 import {closeMenu, holdTip, menuBtn} from './menu.js';
@@ -15,7 +16,7 @@ import {topHTML, updBar} from './navigation.js';
 import {geoFill} from './places.js';
 import {find, forms} from './search.js';
 import {OPEN, S, state} from './state.js';
-import {durMap, sortItems, statIdx} from './stats.js';
+import {byRank, durMap, sortItems, statIdx} from './stats.js';
 import {cold, save, savePrefs, updSyncBox} from './sync.js';
 import {
   albCd, albLine, albumCards, artCd, artLine, artistLink, artistLinks, crd, heroHTML, songLine,
@@ -46,13 +47,13 @@ function renderOpts(m){
   const T=[['capas','Mostrar capas','Desligado: só nome e artista.'],['fotos','Foto dos artistas','Desligado: só o nome.']];
   const row=(id,l,body,extra='',def=false)=>`<details class="opx" data-sec="${id}" ${(OPEN[id]??def)?'open':''}><summary>${l}${extra}</summary>${body}</details>`;
   m.innerHTML=`<div class="ol">Visual</div><div class="opts">${T.map(([k,l,d])=>`<div class="opt"><div><div class="ot" id="ol-${k}">${l}</div><div class="mu">${d}</div></div><button type="button" role="switch" aria-checked="${optOn(k)}" aria-labelledby="ol-${k}" data-opt="${k}" class="sw${optOn(k)?' on':''}"><i></i></button></div>`).join('')}</div>
-  <div class="ol">Ordem</div><div class="opts"><div class="opt"><span class="ot">Ordenar por</span>${sortSel()}</div></div>
+  <div class="ol">Ordem</div><div class="opts"><div class="opt"><span class="ot">Ordenar por</span>${sortSel()}</div><div class="opt"><div><label class="ot" for="rankby">Mais ouvidos por</label><div class="mu">Vale para músicas, álbuns, artistas e Estatísticas.</div></div>${rankSel()}</div></div>
   <div class="ol">Dados e conta</div><div class="opts">${row('oimp','Importar histórico',importHTML(),'',!ALL.length)}${row('obak','Backup',backupHTML())}${row('osyn','Sincronizar','<div class="card" id="syncbox"></div>','<span class="mu" id="synct"></span>')}${row('odiag','Diagnóstico',diagHTML())}</div>`;
   updSyncBox();
 }
 
 export function render(){
-  closeMenu();applyOpts();document.documentElement.classList.toggle('snp',state.tab==='Estatísticas'&&!state.song&&!state.album&&!state.artist);
+  closePrint();closeMenu();applyOpts();
   $('#top').innerHTML=topHTML();updBar();mosaicoSync();
   const m=$('#main');
   if(state.song){renderSong(m);return}
@@ -103,15 +104,20 @@ try{const v=localStorage.getItem('htcs-sort');if(SORTS.some(x=>x[0]===v))state.s
 
 export const sortSel=()=>`<select id="sortby" class="srt" aria-label="Ordenar">${SORTS.map(([k,l])=>`<option value="${k}" ${k===state.sortBy?'selected':''}>${l}</option>`).join('')}</select>`;
 
+// mais ouvidos por tempo ou por plays: também fica na conta
+export const RANKS=[['t','Tempo'],['p','Plays']];
+export function setRank(v){if(!RANKS.some(x=>x[0]===v)||v===state.rankBy)return;state.rankBy=v;setMetric(v);try{localStorage.setItem('htcs-rank',v)}catch(e){}}
+const rankSel=()=>`<select id="rankby" class="srt" style="flex:none">${RANKS.map(([k,l])=>`<option value="${k}" ${k===state.rankBy?'selected':''}>${l}</option>`).join('')}</select>`;
+
 export function renderSongs(plays){
-  const F=find(group(plays,songKey),state.songQuery,o=>o.k),list=sortItems(F.hit,{key:o=>o.k,name:o=>baseTitle(o.p[2]),n:o=>o.n,keyFn:songKey,id:'s'}).concat(F.near);
+  const F=find(byRank(group(plays,songKey),'song'),state.songQuery,o=>o.k),list=sortItems(F.hit,{key:o=>o.k,name:o=>baseTitle(o.p[2]),n:o=>o.n,keyFn:songKey,id:'s'}).concat(F.near);
   $('#scnt').textContent=`${num(list.length)} ${list.length===1?'música':'músicas'}`;
   vlist($('#sres'),list,songLine,o=>crd('data-song','song',o.k,baseTitle(o.p[2]),o.p[1],cover(o.p[3]?akn(o.p):o.k,baseTitle(o.p[2]))));
   noHit($('#sres'),list,state.songQuery);
 }
 
 export function renderAlbums(plays){
-  const F=find(group(plays,albKey),state.query,o=>o.k+' '+(S.cfg['nm|'+o.k]||'')),list=sortItems(F.hit,{key:o=>o.k,name:o=>aNm(o.k,o.p[3]),n:o=>o.n,keyFn:albKey,id:'a'}).concat(F.near);
+  const F=find(byRank(group(plays,albKey),'album'),state.query,o=>o.k+' '+(S.cfg['nm|'+o.k]||'')),list=sortItems(F.hit,{key:o=>o.k,name:o=>aNm(o.k,o.p[3]),n:o=>o.n,keyFn:albKey,id:'a'}).concat(F.near);
   const c=$('#alcnt');if(c)c.textContent=`${num(list.length)} ${list.length===1?'álbum':'álbuns'}`;
   vlist($('#res'),list,albLine,albCd);noHit($('#res'),list,state.query);
 }
@@ -129,7 +135,7 @@ function renderArtists(m){
 export function renderArtistList(){
   const ix=statIdx('artist'),count={get:k=>ix.get(k)?.n};
   // todos os artistas do diário (os que você ouviu, de qualquer fonte) + os da planilha
-  const F=find(allNames().map(a=>[a,count.get(norm(a))||0]).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])),state.artistQuery,([a])=>a);
+  const F=find(byRank(allNames().map(a=>[a,count.get(norm(a))||0]).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])),'artist',([a])=>norm(a)),state.artistQuery,([a])=>a);
   const list=sortItems(F.hit,{key:([a])=>norm(a),name:([a])=>a,n:([,n])=>n,keyFn:artKey,id:'r'}).concat(F.near);
   $('#acnt').textContent=`${num(list.length)} ${list.length===1?'artista':'artistas'}`;
   vlist($('#alist'),list,artLine,artCd);noHit($('#alist'),list,state.artistQuery);
@@ -159,7 +165,7 @@ function renderArtist(m){
     <div class="card">Você ainda não tem nada desse artista no diário.<p><button class="go" data-lookup="${esc(name)}">Procurar músicas e álbuns para adicionar</button></p></div>`;
     ensureCover('@'+state.artist,name);
     return}
-  const songs=group(allp,songKey),albums=group(allp,albKey);
+  const songs=byRank(group(allp,songKey),'song'),albums=byRank(group(allp,albKey),'album');
   const ck='@'+state.artist,nome=artName(state.artist)||state.artist,D=discs(state.artist,albums);
   const counts=[nOf(songs.length,'música','músicas'),D.album.length&&nOf(D.album.length,'álbum','álbuns'),D.single.length&&nOf(D.single.length,'single','singles')].filter(Boolean).join(' · ');
   const part=(t,l,own)=>l.length?`<div class="ol">${t} · ${num(l.length)}</div>${albumCards(l,own)}`:'';
@@ -175,7 +181,7 @@ function renderArtist(m){
 function renderAlbum(m){
   const plays=ALLX.filter(p=>akn(p)===state.album);
   if(!plays.length){state.album='';return render()}
-  const songs=group(plays,songKey),heard=plays.filter(p=>p[5]!=='l');
+  const songs=byRank(group(plays,songKey),'song'),heard=plays.filter(p=>p[5]!=='l');
   m.innerHTML=`<button data-back>← Voltar</button>${heroHTML(cover(state.album,aNm(state.album,plays[0][3])),aNm(state.album,plays[0][3]),'album',state.album,`<div class="mu">${artistLinks(albArt(plays[0]))}</div>`)}
   ${tabsHTML([['sg','Músicas',songRows(songs)],heard.length&&['st','Estatísticas',itemStats(heard,songs.length)]])}
   ${heard.length?'':'<div class="card" style="margin-top:12px">Está na sua biblioteca, mas você ainda não ouviu.</div>'}`;
@@ -203,12 +209,21 @@ const hcard=(id,name,f)=>`<button type="button" class="hub-card" data-hub="${esc
 export const subTop=t=>`<button data-back>← Voltar</button><h1 class="tt stt">${esc(t)}</h1>`;
 
 function renderHub(m){
-  m.innerHTML=`<div class="sb hub"><div class="grid cards hg">${hcard('listas','Listas',4)}${hcard('add','Adicionar música',0)}${hcard('Estatísticas','Estatísticas',5)}${hcard('dia','Neste dia',2)}${hcard('Opções','Opções',6)}</div></div>`;
+  m.innerHTML=`<div class="sb hub"><div class="grid cards hg">${hcard('listas','Listas',4)}${hcard('add','Adicionar música',0)}${hcard('recentes','Adições recentes',3)}${hcard('Estatísticas','Estatísticas',5)}${hcard('dia','Neste dia',2)}${hcard('Opções','Opções',6)}</div></div>`;
 }
 
 function renderSub(m){
   if(state.sub1==='listas')return renderLists(m);
   const box=h=>`<div class="sb">${h}</div>`;
+  if(state.sub1==='recentes'){
+    // as músicas que você adicionou, separadas pelo dia em que entraram
+    const all=recentAdds(),day=t=>new Date(t).toDateString(),now=new Date(),hoje=day(now),ontem=day(new Date(now.getFullYear(),now.getMonth(),now.getDate()-1)),tot=new Map();
+    for(const o of all){const d=day(o.t);tot.set(d,(tot.get(d)||0)+1)}
+    let last='',h='';for(const o of all.slice(0,state.limit)){const d=day(o.t);
+      if(d!==last){last=d;const x=new Date(o.t);h+=`<div class="ol">${d===hoje?'Hoje':d===ontem?'Ontem':`${x.getDate()} ${MO[x.getMonth()]} ${x.getFullYear()}`} · ${nOf(tot.get(d),'música','músicas')}</div>`}
+      h+=songLine(o)}
+    m.innerHTML=subTop('Adições recentes')+(all.length?box(h+(all.length>state.limit?'<p><button data-more>Ver mais</button></p>':'')):empty('Você ainda não adicionou músicas','As que você adicionar pela busca, por link, à mão ou por tabela aparecem aqui, da mais nova para a mais antiga.','<button class="go" data-goadd>Adicionar música</button>'));
+    return}
   // Neste dia: o que você ouviu nesta data, em outros anos
     const d=new Date(),by=new Map();for(const p of ALL){if(!dated(p))break;const x=new Date(p[0]);if(x.getDate()!==d.getDate()||x.getMonth()!==d.getMonth()||x.getFullYear()===d.getFullYear())continue;
       let y=by.get(x.getFullYear());if(!y)by.set(x.getFullYear(),y=[]);y.push(p)}
@@ -222,4 +237,6 @@ export function initScreens(){
     if(o){const k='o_'+o.dataset.opt;S.cfg[k]=!optOn(o.dataset.opt);save('cfg');render()}
   });
   document.addEventListener('change',e=>{if(e.target.id!=='sortby')return;state.sortBy=e.target.value;try{localStorage.setItem('htcs-sort',state.sortBy)}catch(x){}savePrefs();state.limit=60;render()});
+  document.addEventListener('change',e=>{if(e.target.id!=='rankby')return;setRank(e.target.value);savePrefs();state.limit=60;render()});
+  try{setRank(localStorage.getItem('htcs-rank'))}catch(e){}
 }

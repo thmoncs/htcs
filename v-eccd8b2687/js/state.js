@@ -9,7 +9,7 @@ export const OPEN={};
 export const state={
   // ---------- tela aberta ----------
   tab:'Início', // tela da barra de baixo
-  sub1:'', // cartão aberto dentro de Buscar: '' (nenhum), listas, add ou dia
+  sub1:'', // cartão aberto dentro de Buscar: '' (nenhum), listas, add, recentes ou dia
   list:'', // lista aberta
   artist:'', // página do artista (chave)
   album:'', // página do álbum (chave)
@@ -24,6 +24,7 @@ export const state={
   // ---------- preferências ----------
   view:'cards', // cards ou list
   sortBy:'top', // ordem das listas (ver SORTS em screens.js)
+  rankBy:'t', // o que faz algo ser mais ouvido: t (tempo) ou p (plays)
   // ---------- Estatísticas ----------
   rMode:'tudo', // tudo, ano, mes ou livre
   rMonth:'', // AAAA-MM

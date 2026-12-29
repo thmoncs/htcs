@@ -148,8 +148,6 @@ body.opening:has(#lock.see) #bar button:not(.on){opacity:.45}
 ::-webkit-scrollbar{display:none}
 /* espaço das fileiras que não estão na página (virtual.js) */
 .vs{height:0;pointer-events:none}
-/* o encaixe do navegador pararia o impulso no fim do que está montado: na lista virtual quem encaixa a fileira é settle(), em virtual.js */
-.sb.fill:has(>.vs){scroll-snap-type:none}
 /* foco do teclado em cartões e linhas (não aparece ao tocar) */
 [role=link]:focus-visible{outline:2px solid #979797;outline-offset:2px;border-radius:4px}
 /* telas e arraste pro lado */
@@ -182,23 +180,7 @@ main:has(>.vbar)>input[type=search]{margin:0}
 /* todas as abas começam na mesma altura */
 #main>.ol:first-child{margin-top:8px}
 main:has(.sb.fill:not([hidden])){padding-bottom:0}
-/* Estatísticas: ao parar de rolar, um quadro inteiro encosta na barra */
-html.snp{scroll-snap-type:y mandatory;scroll-padding-top:calc(env(safe-area-inset-top) + 8px)}
-@media (max-height:520px){
-  html.snp{scroll-snap-type:y proximity}
-}
-html.snp header{scroll-snap-align:start;scroll-margin-top:200px}
-html.snp #rep .rhd,html.snp #rep .kpi,html.snp #rep .card{scroll-snap-align:start}
-html.snp #rbody>.rhd:first-child{scroll-snap-align:none}
-/* logo depois de um título não para: o título nunca fica escondido em cima */
-html.snp #rep .rhd+.nums>:nth-child(-n+2){scroll-snap-align:none}
-html.snp #rep .rhd+.nums>.w1+.kpi{scroll-snap-align:start}
-@media (min-width:601px){
-  html.snp #rep .rhd+.nums>:nth-child(-n+3){scroll-snap-align:none!important}
-}
-html.snp .end{display:block!important}
 body.mzv #mzn{display:flex}
-body.mzv #bar::before{display:none}
 body.mz header,body.mz .end{display:none!important}
 /* a parede vai até o alto da tela (sem a faixa preta do relógio) e a sombra da barra não apaga os números */
 body.mz::before{display:none}
@@ -220,17 +202,8 @@ body:has(#lock) #msg{display:none!important}
   gap:var(--g);
   padding:0 max(var(--m),env(safe-area-inset-right)) 0 max(var(--m),env(safe-area-inset-left));
 }
-/* faixa fina e fixa atrás da barra: o conteúdo termina em cima dela, nada aparece pela metade */
-#bar::before{
-  content:'';
-  position:absolute;
-  z-index:-1;
-  left:0;
-  right:0;
-  top:-10px;
-  bottom:calc(0px - var(--barb));
-  background:#000;
-}
+/* o conteúdo passa por trás da barra: o vidro escurece um pouco para os ícones continuarem legíveis (no globo, não) */
+body:not(.mz) #bar .bp{background:#0e0e0ec4}
 #bar button:active{opacity:.6}
 #bar button:focus-visible{outline:2px solid #979797;outline-offset:-3px}
 #bar svg{stroke-width:1.9;width:21px;height:21px}
@@ -273,7 +246,6 @@ body:has(#lock) #msg{display:none!important}
 #bar .bs2:focus-within{box-shadow:inset 0 0 0 1px #ffffff40}
 #bar .bx2[hidden]{display:none}
 #bar .bx2 svg{width:17px;height:17px}
-#bar.kb::before{bottom:-14px}
 
 /* ===================== Botões e campos ===================== */
 nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
@@ -533,9 +505,6 @@ input[type=date]{border-radius:var(--r)}
   backdrop-filter:blur(14px) saturate(1.8);
   box-shadow:inset 0 0 0 1px #ffffff1f;
 }
-
-/* ===================== Base da página ===================== */
-#main .cut{opacity:0;pointer-events:none}
 
 /* ===================== Barra de baixo ===================== */
 #bar .lqi{
@@ -1550,7 +1519,7 @@ input[type=search]+.vbar{margin-top:var(--g)}
 /* ===================== Buscar e Listas ===================== */
 .sb.hub .grid.hg{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:0}
 @media (min-width:601px){
-  .sb.hub .grid.hg{grid-template-columns:repeat(5,minmax(0,1fr))}
+  .sb.hub .grid.hg{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
 .sb.lcs .grid.lg{grid-template-columns:minmax(0,1fr);gap:var(--g);padding:0}
 @media (min-width:601px){
@@ -1732,17 +1701,11 @@ input[type=search]+.vbar{margin-top:var(--g)}
 .sb:has(>.grid){border-top:0}
 .sb .grid{padding:0 0 4px}
 .sb .ol+.grid{padding-top:4px}
-.sb.fill .grid>*{scroll-snap-align:start}
-.sb.fill .ol+.grid>:nth-child(-n+4){scroll-snap-align:none}
-@media (min-width:601px){
-  .sb.fill .ol+.grid>:nth-child(-n+6){scroll-snap-align:none}
-}
-/* "Ver mais" ocupa uma fileira certinha */
 .sb.fill .grid{padding-bottom:0}
 /* Artistas, Álbuns e Músicas: cartão baixinho, com a foto do mesmo tamanho dele */
 .sb .grid.cards{gap:6px}
-.sb .grid.cards .cd{height:calc(46px + var(--e,0px));min-height:0;padding:0 0 0 12px;border-radius:10px}
-.sb .cd>.cv{width:calc(46px + var(--e,0px));height:100%}
+.sb .grid.cards .cd{height:calc(50px + var(--e,0px));min-height:0;padding:0 0 0 12px;border-radius:10px}
+.sb .cd>.cv{width:calc(50px + var(--e,0px));height:100%}
 
 /* ===================== Avisos, menu, perguntas e tela de código ===================== */
 .ctx .ch2 .cv{flex:none;width:48px;font-size:17px;border-radius:7px}
@@ -1752,9 +1715,9 @@ input[type=search]+.vbar{margin-top:var(--g)}
 .sb .alb .tl .t{-webkit-box-orient:vertical;letter-spacing:-.1px;flex:1}
 /* nomes: a letra é escolhida em fitNames; .nfm = medindo, .nfd = pronto */
 .sb .cd .nm{-webkit-box-orient:vertical;letter-spacing:-.1px}
-/* quadradinhos: o nome usa a largura toda da coluna e o ⋮ fica ao lado da capa; toda fileira com a mesma altura */
-.sb .alb .tl{position:static;padding:0;margin-top:6px}
-.sb .alb .tl .dots{top:-6px;right:-6px}
+/* quadradinhos: a capa ocupa a coluna toda e o ⋮ fica ao lado do nome; toda fileira com a mesma altura */
+.sb .alb .tl{padding:0 13px 0 0;margin-top:7px}
+.sb .alb .tl .dots{top:-6px;right:-8px}
 .sb .alb.art .tl{padding:0}
 .sb .alb.art .tl .t{text-align:center}
 .nfm{display:block!important;overflow:visible!important;overflow-wrap:normal!important;white-space:normal!important}
@@ -1765,7 +1728,7 @@ input[type=search]+.vbar{margin-top:var(--g)}
   overflow-wrap:break-word!important;
   white-space:normal!important;
 }
-#sres .grid.cards,#res .grid.cards,#alist .grid.cards{gap:8px}
+#sres .grid.cards,#res .grid.cards,#alist .grid.cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 /* cartões sem os pontinhos: o menu abre segurando o dedo (ou com o botão direito). O botão ⋮ continua lá, invisível, para o teclado e o VoiceOver */
 #main .cd .dots{
   position:absolute;
@@ -1994,15 +1957,10 @@ input[type=search]+.vbar{margin-top:var(--g)}
 
 /* ===================== Listas roláveis e linhas ===================== */
 .sb>.ol:first-child{margin-top:10px}
-/* lista que fecha a tela: vai até a barra e para sempre numa linha inteira. --e é a sobra dividida entre as linhas */
-.sb.fill{overflow-y:auto;scroll-snap-type:y mandatory;padding-bottom:0}
-.sb.fill .row{scroll-snap-align:start}
-/* título (Singles, Participações) para junto com a primeira fileira dele, nunca escondido em cima */
-.sb.fill .ol{scroll-snap-align:start}
-.sb.fill:has(>.ol){padding-bottom:var(--pb,0px)}
-/* parou de rolar: a fileira que não coube inteira some, em vez de aparecer pela metade */
+/* lista que fecha a tela: passa por trás da barra; --pb é a folga para a última linha subir acima dela */
+.sb.fill{overflow-y:auto;padding-bottom:var(--pb,0px)}
 .sb .ol{transition:opacity .14s,transform .16s cubic-bezier(.2,.8,.2,1)}
-.sb.fill>p:last-child{scroll-snap-align:end;margin:0;height:var(--p,64px);display:flex;align-items:center}
+.sb.fill>p:last-child{margin:0;height:64px;display:flex;align-items:center}
 .sb .lr .tx>span:first-child{-webkit-box-orient:vertical;letter-spacing:-.1px}
 .sb .row.op{padding-top:calc(7px + var(--e,0px)/2);padding-bottom:calc(7px + var(--e,0px)/2)}
 .lr .tx{flex:1;min-width:0;display:flex;flex-direction:column}
@@ -2142,7 +2100,7 @@ input[type=search]+.vbar{margin-top:var(--g)}
 
 /* ===================== Capas, cartões e grades ===================== */
 .cd>.cv{flex:none;font-size:13px}
-.alb .cv{width:calc(46px + min(0px,var(--e,0px)));font-size:16px}
+.alb .cv{width:calc(100% + min(0px,var(--e,0px)));font-size:24px}
 
 /* ===================== Páginas de artista, álbum e música ===================== */
 .hero>.cv{width:60px;font-size:22px}
@@ -2462,6 +2420,7 @@ input[type=search]+.vbar{margin-top:var(--g)}
 #syncbox .sy-m{margin:0 0 8px}
 #syncbox .sy-m:empty{display:none}
 .card .sy-h{margin:18px 0 4px;font-size:14px}
+.opx .ovs summary{min-height:44px;font-size:14px}
 #syncbox .two{margin-top:12px}
 /* área de toque maior que o desenho: o dedo acerta sem mudar o visual */
 :is(.hbk,#main>button[data-back],.vt button,[data-logout]){position:relative}
@@ -2471,3 +2430,11 @@ input[type=search]+.vbar{margin-top:var(--g)}
 .alb .tl .dots::after{inset:-8px 0 -8px -14px}
 .lk[data-logout]::after{inset:-13px -6px}
 @media (max-width:350px){.kpi span{font-size:10px;letter-spacing:.2px}}
+
+/* ===================== Modo print ===================== */
+/* some tudo o que é botão; #prv cobre a tela para o toque de voltar, com o nome no rodapé */
+body.pr :is(#bar,.dots,[data-back],.hbk,.rctl,.end,#msg),body.pr #main input[type=search],body.pr #main .vbar :is(select,.vt){display:none!important}
+body.pr #main .sb.fill{overflow:hidden;padding-bottom:60px}
+body.pr .prx{visibility:hidden!important}
+#prv{position:fixed;inset:0;z-index:30;touch-action:none;padding-top:env(safe-area-inset-top);-webkit-tap-highlight-color:transparent}
+#prv span{position:absolute;left:0;right:0;bottom:max(22px,env(safe-area-inset-bottom));text-align:center;font:11px var(--mono);letter-spacing:3px;color:var(--mu)}
