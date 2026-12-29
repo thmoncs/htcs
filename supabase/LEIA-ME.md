@@ -14,4 +14,4 @@ Isso depende de o Supabase mandar um código por e-mail:
 
 ## Recriar o banco
 
-`banco.sql` cria a tabela, a proteção (cada conta só vê as próprias linhas) e os gatilhos. `excluir-conta.sql` cria a função do botão "Excluir conta". A função de borda `playlist` ainda não está guardada aqui.
+`banco.sql` cria a tabela, a proteção (cada conta só vê as próprias linhas) e os gatilhos. `excluir-conta.sql` cria a função do botão "Excluir conta". `playlist/index.ts` é a função de borda que lê playlists por link (publicar com "Verify JWT" desligado). Apple Music: a playlist inteira. Spotify: em geral só as 100 primeiras, porque ele recusa o resto; nesse caso ela responde `cut: true` e o app avisa. Com `&resumo=1` devolve só a contagem.

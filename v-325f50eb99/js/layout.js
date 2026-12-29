@@ -51,7 +51,7 @@ export function fitBoxes(){
   if(fill){end.style.display='none';return}
   end.style.display='';
   const bottom=last?topOf(last)+last.offsetHeight:0,eb=topOf(end)+end.offsetHeight-parseFloat(getComputedStyle(end).paddingBottom);
-  if(bottom<=free&&(eb>free||document.documentElement.scrollHeight>innerHeight+1))end.style.display='none';
+  if(bottom<=free&&(eb>free||topOf(end)+end.offsetHeight>innerHeight+1))end.style.display='none';
 }
 
 /* ---------- eventos ---------- */

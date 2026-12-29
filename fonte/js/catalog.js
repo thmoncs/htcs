@@ -220,7 +220,7 @@ export async function playlistFromLink(link){
   if(!tracks.length)throw new Error('Essa playlist está vazia ou não é pública.');
   const art=okImg(j.art)?j.art:tracks.find(t=>t.art)?.art||'';
   return {artistName:j.owner||(/spotify/i.test(link)?'Spotify':'Apple Music'),collectionName:j.name||'Playlist',artworkUrl60:art,artworkUrl100:art,
-    scTracks:tracks,missing:0,missingPos:[],partial:Math.max(0,(+j.total||0)-tracks.length),trackTimeMillis:tracks.reduce((s,t)=>s+t.duration,0)};
+    scTracks:tracks,missing:0,missingPos:[],cut:!!j.cut,partial:Math.max(0,(+j.total||0)-tracks.length),trackTimeMillis:tracks.reduce((s,t)=>s+t.duration,0)};
 }
 
 let wdTimeout=40000;
