@@ -26,6 +26,14 @@ with sync_playwright() as pw:
     c.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':P});c.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]});a.settle(700)
     ok('um toque com dois dedos em cima dos álbuns liga, sem abrir nada',a.pg.evaluate(ON) and not a.pg.evaluate("async()=>!!(await import('/js/state.js')).state.album"));a.pg.touchscreen.tap(60,240);a.settle(600)
     ok('o toque de voltar não abre o álbum',not a.pg.evaluate(ON) and not a.pg.evaluate("async()=>!!(await import('/js/state.js')).state.album"))
+    # Estatísticas no meio: o app redesenha a tela sozinho (gêneros, durações) e nada escondido pode voltar
+    a.pg.evaluate(G,{'tab':'Estatísticas'});a.settle(900);a.pg.evaluate("()=>scrollBy(0,[...document.querySelectorAll('#rbody .card')].find(x=>/Nanog/.test(x.textContent)).getBoundingClientRect().top-10)");a.settle(500)
+    SOBRA="()=>{const n=document.querySelector('#prv span').getBoundingClientRect(),V=[...document.querySelectorAll('#main :is(.kpi,.card,.rhd,summary,#rep p)')].filter(x=>x.offsetParent&&getComputedStyle(x).visibility!=='hidden'&&!x.parentElement.closest('.card,.kpi,.rhd,summary')).map(x=>[x.textContent.trim().slice(0,20),x.getBoundingClientRect()]);return [V[0][0],Math.round(V[0][1].top),V.filter(([,q])=>q.bottom>n.top-8).map(v=>v[0])]}"
+    e0=a.pg.evaluate(E);c.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':P});c.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]});a.settle(500);foto(a,'estat-nano')
+    v0=a.pg.evaluate(SOBRA);ok('nada acima do primeiro quadro nem em cima do HTCS',a.pg.evaluate(ON) and v0[0].startswith('Nanog') and v0[1]>=40 and not v0[2],v0)
+    a.pg.evaluate("async()=>(await import('/js/charts.js')).reRenderReport()");a.settle(400);v1=a.pg.evaluate(SOBRA);ok('redesenho no meio do modo print não traz nada de volta',v1==v0,(v0,v1))
+    a.pg.evaluate("()=>{const r=document.querySelector('#rbody');r.innerHTML=r.innerHTML.replaceAll('prx','')}");a.settle(400);v2=a.pg.evaluate(SOBRA);ok('conteúdo trocado é escondido de novo',v2==v0,(v0,v2))
+    a.pg.touchscreen.tap(200,400);a.settle(600);ok('volta ao mesmo ponto depois do redesenho',not a.pg.evaluate(ON) and a.pg.evaluate(E)==e0,(e0,a.pg.evaluate(E)))
     a.pg.evaluate(G,{'tab':'Opções'});a.settle(600);dois(a,200,80);ok('nas Opções não liga',not a.pg.evaluate(ON))
     ok('sem erros na página',not a.err,a.err[:4]);br.close()
 print('falhas:',len(BAD));sys.exit(bool(BAD))

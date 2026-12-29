@@ -16,11 +16,19 @@ def acha(a,tr):return [p for p in a.pg.evaluate(PLAYS).values() if p[2]==tr]
 with sync_playwright() as pw:
     br=pw.chromium.launch(args=h.ARGS);U=h.srv(h.PASTA);W={'width':390,'height':844}
     a=h.App(br,U,W);a.pin();a.settle(1500);antes=a.pg.evaluate(PLAYS)
-    l=abre(a);ok('o que já existia aparece pela data do primeiro play',len(l)>20 and l[0].startswith('# '),l[:3])
+    # do diário de teste, só entra o que foi ouvido nas últimas 24 horas
+    esp={}
+    for p in antes.values():
+        if T-DIA<p[0]<=T:esp[p[1].lower()+'|'+p[2].split(' (')[0].lower()]=1
+    l=abre(a);ok('do que já existia, só o ouvido nas últimas 24 horas',{x for x in l if x[0]!='#'}==set(esp),(l,esp))
+    # música antiga ouvida agora, há 23 h e há 25 h
+    a.pg.evaluate("async()=>{const P=await import('/js/plays.js'),L=await import('/js/library.js'),n=Date.now();const p=(h,s)=>P.putPlay('s|'+s,[n-h*36e5,'Janela',s,'D',2e5,'s']);p(900,'Velha');P.putPlay('s|v2',[n-36e5,'Janela','Velha','D',2e5,'s']);p(23,'Vinte e três');p(25,'Vinte e cinco');L.rebuild()}")
+    l=abre(a);ok('música antiga ouvida de novo entra; há 23 h entra; há 25 h não','janela|velha' in l and 'janela|vinte e três' in l and 'janela|vinte e cinco' not in l,l)
+    ok('cada música aparece uma vez',l.count('janela|velha')==1,l)
     mao(a,'Nova Antiga','Pessoa','2020-01-02T10:00');mao(a,'Nova Hoje','Pessoa')
     l=abre(a);ok('a última adicionada vem primeiro, mesmo ouvida em 2020',l[0].startswith('# Hoje') and l[1:3]==['pessoa|nova hoje','pessoa|nova antiga'],l[:4])
     p=acha(a,'Nova Antiga');ok('a data de ouvir não muda',len(p)==1 and p[0][0]<T-5*365*DIA and p[0][8]>=T,p)
-    mao(a,'Faixa 1','Artista Um','2020-01-03T10:00');l2=abre(a);ok('ouvir de novo uma música que já existe não conta como adição','artista um|faixa 1' not in l2[:3],l2[:4])
+    mao(a,'Faixa 1','Artista Um','2020-01-03T10:00');l2=abre(a);ok('adicionar um play antigo de uma música que já existe também conta',l2[1]=='artista um|faixa 1',l2[:4])
     d=a.pg.evaluate(PLAYS);ok('plays que já existiam ficam idênticos',all(d.get(k)==v for k,v in antes.items()))
     h.c('#main .sb [data-song]')(a);h.c('#main [data-back]')(a);ok('voltar da música cai na mesma aba',a.pg.evaluate("()=>document.querySelector('#main h1')?.textContent")=='Adições recentes')
     n=len(a.pg.evaluate(LE))

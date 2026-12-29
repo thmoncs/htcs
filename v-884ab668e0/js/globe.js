@@ -157,13 +157,20 @@ export const mosaico=(()=>{
   function clamp(){deep=Math.min(far(),Math.max(0,deep));z=Math.exp(deep)}
   function layout(){
     W=cv.clientWidth||innerWidth;H=cv.clientHeight||innerHeight;dpr=Math.min(3,devicePixelRatio||1);if(W*H*dpr*dpr>5.5e6)dpr=Math.sqrt(5.5e6/W/H);
-    cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);
+    // mudar o tamanho apaga o desenho (a tela pisca preto): só quando mudou de verdade
+    const w=Math.round(W*dpr),h=Math.round(H*dpr);if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}
     const nt=nums.getBoundingClientRect().top;midY=nt>0?nt/2-cv.getBoundingClientRect().top:H/2-56;
     geo=4.2*Math.min(W/390,H/700);cell=(G?G.d[0]:.019)*GR();dirty=true;clamp();
   }
+  // desenha atrás da tela de entrada até o globo estar no lugar, para ele não aparecer montando. No máximo 2,5 s
+  let warm=false;
+  async function prepare(){
+    if(!on||!gl||document.hidden)return;
+    warm=true;dirty=true;try{for(let i=0;i<50&&(dirty||early||!perm);i++)await sleep(50)}finally{warm=false}
+  }
   function draw(t){
     raf=on?requestAnimationFrame(draw):0;
-    if(!gl||document.hidden||$('#lock:not(.see)'))return; // atrás da tela de código não desenha: poupa bateria
+    if(!gl||document.hidden||$('#lock')&&!warm)return; // atrás da tela de código não desenha (poupa bateria), a não ser para deixar o globo pronto antes de ela sair
     const moving=Math.abs(amp-target)>.005||pts.size||home||C?.go||vd||vs||vt||(form>0&&form<1);
     if(!moving&&t-last<33)return; // parado: menos quadros, poupa bateria
     const dt=Math.min(50,t-last||16);last=t;
@@ -599,7 +606,7 @@ export const mosaico=(()=>{
     b.forEach(e=>{e.style.fontSize=''});
     while(s>10&&tight()){s-=.5;b.forEach(e=>{e.style.fontSize=s+'px'})}
   }
-  const api={open,close,hit,thLoad,cloud,packOpen,
+  const api={open,close,hit,thLoad,cloud,packOpen,prepare,
     show(n,its){items=its;
       const changed=Math.max(1,n)!==count||!on;count=Math.max(1,n);
       if(!on){if(api.keep)api.keep=false;else{deep=vd=vs=vt=0;tilt=-8;home=false}} // o Início abre no globo; voltando de um álbum, no mesmo ponto da parede

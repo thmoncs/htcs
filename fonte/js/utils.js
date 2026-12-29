@@ -9,7 +9,7 @@ export const norm=s=>String(s||'').toLowerCase().trim();
 let msgTimer;
 // ícone do aviso (style.css): 'ok' deu certo, 'er' deu errado, '' em andamento ou só um lembrete
 const msgKind=t=>/ (entrou em|saiu de) “/.test(t)?'ok':/^(erro|problema|não|sem |falta|este navegador|duração inv|dê um|ess[ae] )/i.test(t)?'er'
-  :/^(\p{L}+ndo[ …].*…|nova versão|segure|seu último|você ainda|ainda não)/iu.test(t)?'':'ok';
+  :/^(\p{L}+ndo[ …].*…|nova versão|seu último|você ainda|ainda não)/iu.test(t)?'':'ok';
 export const msg=t=>{const m=$('#msg');clearTimeout(msgTimer);m.className=t?msgKind(String(t)):'';m.textContent=t;
   if(t)msgTimer=setTimeout(()=>{m.classList.add('out');msgTimer=setTimeout(()=>{m.textContent='';m.className=''},calm.matches?0:160)},9000)};
 

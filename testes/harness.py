@@ -48,8 +48,7 @@ IMG=img()
 INIT='''(()=>{let s=1;Math.random=()=>{s=s*16807%2147483647;return s/2147483647};
  window.__ev=[];const A=EventTarget.prototype.addEventListener;EventTarget.prototype.addEventListener=function(t,f,o){
   if(this===window||this===document)__ev.push((this===window?'w':'d')+' '+t+' '+(o===true||o?.capture?'cap':'')+' '+String(f).replace(/state\\./g,'').replace(/\\s+/g,'').slice(0,60));return A.call(this,t,f,o)};
- const D=Element.prototype.animate;Element.prototype.animate=function(k,o){return D.call(this,k,typeof o==='object'?{...o,duration:1}:1)};
- localStorage.setItem('htcs-tip','1')})()'''
+ const D=Element.prototype.animate;Element.prototype.animate=function(k,o){return D.call(this,k,typeof o==='object'?{...o,duration:1}:1)}})()'''
 SNAP='''()=>{const out=[];const cs=(e,p)=>{const c=getComputedStyle(e,p),o={};for(const k of c)if(!/^(margin-(left|right|inline)|perspective-origin|transform-origin|height|block-size)/.test(k))o[k]=c.getPropertyValue(k);return o};
  const vars=['--bg','--card','--tx','--e','--n','--i','--p','--pb','--side','--g','--r','--barh','--barb'];
  const path=e=>{const l=[];for(;e&&e.nodeType===1&&l.length<5;e=e.parentElement)l.unshift(e.tagName.toLowerCase()+(e.id?'#'+e.id:'')+(e.classList.length?'.'+[...e.classList].join('.'):''));return l.join('>')};

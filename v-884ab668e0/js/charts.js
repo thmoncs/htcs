@@ -4,7 +4,8 @@ import {ARTIST_GENRE, GBROAD, TUDO_GENRE, TUDO_NANO} from './data/genres.js';
 import {durBusy} from './durations.js';
 import {ndMax, noDurHTML} from './durations-manual.js';
 import {artistGenres, genreFill, genreOf} from './genres.js';
-import {ALL, GC, akn, albKey, artKey, artistsOf, baseTitle, group, lastDated, skn, songKey, tally} from './library.js';
+import {ALL, GC, akn, albKey, artKey, artistsOf, baseTitle, dated, group, lastDated, skn, songKey, tally} from './library.js';
+import {printing} from './printmode.js';
 import {OPEN, S, state} from './state.js';
 import {
   PRESETS, aggregate, dayStats, durMap, firstSeen, minutesOf, monthsWithData, pickR, rBounds, rangeOf, setMinutes, statBlock
@@ -52,11 +53,11 @@ export function renderReport(m){
   $('#rbody').innerHTML=bodyHTML();
 }
 
-// quem está digitando uma duração não perde o campo: a tela é refeita quando sair dele
+// quem está digitando uma duração não perde o campo, e o modo print não perde a arrumação: a tela é refeita quando sair
 let late=false;
 export const typingDur=()=>!!document.activeElement?.matches?.('[data-dur]');
-export const lateReport=()=>{if(late&&!typingDur())reRenderReport()};
-export const reRenderReport=()=>{rbC=null;late=typingDur();if(late)return;const rb=$('#rbody');if(rb&&state.tab==='Estatísticas'&&!state.song&&!state.album&&!state.artist)rb.innerHTML=bodyHTML()};
+export const lateReport=()=>{if(late&&!typingDur()&&!printing())reRenderReport()};
+export const reRenderReport=()=>{rbC=null;late=typingDur()||printing();if(late)return;const rb=$('#rbody');if(rb&&state.tab==='Estatísticas'&&!state.song&&!state.album&&!state.artist)rb.innerHTML=bodyHTML()};
 
 const hbars=(rows,tot)=>{const max=Math.max(1,...rows.map(r=>r[1]));return rows.map(([l,v])=>
   `<div class="hb"><span class="hbl" title="${esc(l)}">${esc(l)}</span><span class="hbt"><i style="width:${Math.max(2,v/max*100)}%"></i></span><span class="mu hbv">${pct1(v,tot)}%</span></div>`).join('')};
@@ -140,17 +141,18 @@ function statsHTML(plays,all=plays,nums=true){
   +(unknown?`<p class="mu">${num(unknown)} ${unknown>1?'plays sem duração ficaram':'play sem duração ficou'} fora do tempo. O app busca sozinho.</p>`:'')+noDurHTML(plays,dur);
 }
 
-// estatísticas do artista (com D: seis quadros), do álbum e da música (quatro quadros; a música mostra a duração no lugar de Músicas)
+// estatísticas do artista (com D: seis quadros), do álbum (quatro quadros) e da música (cinco: Tempo, Plays e Duração em cima; primeira e última vez embaixo)
 // seis quadros iguais: 3 por linha no Mac, 2 por linha no iPhone
 export function itemStats(plays,nSongs,D,len){
   const dm=durMap();let ms=0,unknown=0;
   for(const {p,c} of tally(plays)){const d=dm.get(skn(p));if(d)ms+=d*c;else unknown+=c}
   const min=Math.round(ms/6e4);
   const box=(l,v)=>`<div><dt>${l}</dt><dd>${v}</dd></div>`;
+  const song=len!==undefined,ult=plays.find(dated); // os plays vêm do mais novo para o mais antigo
   const first=box('Primeira vez',lastDated(plays)?dshort(new Date(lastDated(plays)[0])):'—'),mus=len===undefined?box('Músicas',num(nSongs)):box('Duração',len?fmtTime(len):'—');
   // menos de um dia: horas e minutos (8H 55MIN)
   const h=Math.floor(min/60),tempo=!ms?'—':min>=1440?durTxt(min):[h&&h+'H',(min%60||!h)&&min%60+'MIN'].filter(Boolean).join(' ');
-  return `<dl class="sx fx${D?'':' f4'}">${box('Tempo',tempo)}${box('Plays',num(plays.length))}${D?first+mus+box('Álbuns',num(D.album.length))+box('Singles',num(D.single.length)):mus+first}</dl>`
+  return `<dl class="sx fx${D?'':song?' f5':' f4'}">${box('Tempo',tempo)}${box('Plays',num(plays.length))}${D?first+mus+box('Álbuns',num(D.album.length))+box('Singles',num(D.single.length)):mus+first+(song?box('Última vez',ult?dshort(new Date(ult[0])):'—'):'')}</dl>`
   +(unknown?`<p class="mu">${num(unknown)} ${unknown>1?'plays sem duração ficaram':'play sem duração ficou'} fora do tempo. O app busca sozinho.</p>`:'');
 }
 

@@ -71,6 +71,27 @@ with sync_playwright() as pw:
             l=N.pg.evaluate("()=>[...document.querySelectorAll('#main [data-song]')].map(e=>e.dataset.song)")
             ok(f'página por link "{k}": músicas das duas grafias e a parceria',{'beyoncé|canção 1','beyonce|canção 1','beyonce & zé cinco|canção 1'}<=set(l) and len(set(l))==6,l)
     passo('página do artista',p3)
+    def p5():
+        # toque de verdade em cima do nome do artista, embaixo da música: abre a música, não a página do artista
+        for pag in ('artista','álbum'):
+            h.tab('Artistas')(N);link(N,'beyoncé')
+            if pag=='álbum':h.c('#main [data-alb]')(N)
+            h.c('[data-tb=sg]')(N)
+            x,y,k=N.pg.evaluate("()=>{const r=document.querySelector('#main [data-sec=sg] .row.op'),g=document.createRange();g.selectNodeContents(r.querySelector('.st>.mu'));const q=g.getBoundingClientRect();return [q.left+15,q.top+q.height/2,r.querySelector('[data-song]').dataset.song]}")
+            N.pg.mouse.click(x,y);N.settle(800);s=N.pg.evaluate("async()=>(await import('/js/state.js')).state.song")
+            ok(f'página do {pag}: tocar no nome do artista na linha abre a música',s==k,(s,k))
+            ok(f'página da música aberta pelo {pag} tem o link do artista',N.pg.evaluate("()=>!!document.querySelector('#main .hero [data-art]')"))
+        h.tab('Artistas')(N);link(N,'beyoncé') # o passo de excluir parte da página do artista
+    passo('tocar na linha da música',p5)
+    def p7():
+        # página da música: cinco quadros, com a data mais antiga e a mais nova dos plays dela
+        q=N.pg.evaluate('''async()=>{const {state}=await import('/js/state.js'),{render}=await import('/js/screens.js'),L=await import('/js/library.js'),{dshort}=await import('/js/utils.js');
+          const o=L.group(L.ALL,L.songKey)[0],t=L.ALL.filter(p=>L.skn(p)===o.k).map(p=>p[0]);state.song=o.k;render();
+          return [[...document.querySelectorAll('#main .sx>div')].map(e=>[e.querySelector('dt').textContent,e.querySelector('dd').textContent,Math.round(e.getBoundingClientRect().top),e.querySelector('dd').scrollWidth<=e.querySelector('dd').clientWidth]),dshort(new Date(Math.min(...t))),dshort(new Date(Math.max(...t)))]}''')
+        b,a1,a2=q;ok('música: Tempo, Plays, Duração, Primeira vez e Última vez',[x[0] for x in b]==['Tempo','Plays','Duração','Primeira vez','Última vez'],b)
+        ok('música: datas certas e diferentes',b[3][1]==a1 and b[4][1]==a2 and a1!=a2,q);ok('música: três quadros em cima, dois embaixo, nada cortado',len({x[2] for x in b[:3]})==1 and len({x[2] for x in b[3:]})==1 and b[3][2]>b[0][2] and all(x[3] for x in b),b)
+        h.tab('Artistas')(N);link(N,'beyoncé')
+    passo('página da música',p7)
     st1=N.pg.evaluate(h.STORE)
     for k in ('plays','lib','lists','deleted','ban','len','lest','cfg'):ok('dados guardados iguais depois de navegar: '+k,h.norm(st0[k])==h.norm(st1[k]))
     ok('plays guardados = os plantados',h.norm(st1['plays'])==h.norm(P))

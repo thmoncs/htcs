@@ -78,7 +78,10 @@ export const artistLink=a=>`<button class="lk" data-art="${esc(norm(a))}">${esc(
 // vários artistas: um link para cada um
 export const artistLinks=a=>{const l=splitArtists(a).map(x=>artistLink(x.n));return l.length>1?l.slice(0,-1).join(', ')+' &amp; '+l.at(-1):l.join('')};
 
-export const songRows=list=>{const dm=durMap();return list.map(o=>`<div class="row op"><span class="st"><button class="lk" data-song="${esc(o.k)}">${esc(baseTitle(o.p[2]))}</button> <span class="mu">${artistLinks(o.p[1])}${dm.get(o.k)?' · '+fmtTime(dm.get(o.k)):''}</span></span>${menuBtn('song',o.k)}</div>`).join('')};
+// na linha da música o artista é só texto: a linha inteira abre a música (os links dos artistas ficam na página dela)
+const artistText=a=>{const l=splitArtists(a).map(x=>esc(x.n));return l.length>1?l.slice(0,-1).join(', ')+' &amp; '+l.at(-1):l.join('')};
+
+export const songRows=list=>{const dm=durMap();return list.map(o=>`<div class="row op"><span class="st"><button class="lk" data-song="${esc(o.k)}">${esc(baseTitle(o.p[2]))}</button> <span class="mu">${artistText(o.p[1])}${dm.get(o.k)?' · '+fmtTime(dm.get(o.k)):''}</span></span>${menuBtn('song',o.k)}</div>`).join('')};
 
 // own: página do próprio artista, não precisa repetir o nome dele em cada disco
 export const albumCards=(list,own=false)=>`<div class="grid">${list.map(o=>albumCard(o.k,own?'':albArt(o.p),aNm(o.k,o.p[3]))).join('')}</div>`;
