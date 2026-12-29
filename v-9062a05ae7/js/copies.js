@@ -7,7 +7,7 @@ import {done, saveErrors} from './database.js';
 import {rebuild} from './library.js';
 import {delPlay, putPlay} from './plays.js';
 import {render} from './screens.js';
-import {S, state} from './state.js';
+import {OPEN, S, state} from './state.js';
 import {getKV, lastSync, putKV, sBad, save, syncing} from './sync.js';
 import {ask} from './ui.js';
 import {$, canZip, esc, msg, num, pool, sleep, toB64, unB64} from './utils.js';
@@ -106,10 +106,11 @@ const WHY={dia:'automática',risco:'antes de mudar',pedido:'feita por você'};
 export async function drawCopies(){
   const b=$('#copias');if(!b)return;const row=(id,em,t,n)=>`<div class="row"><span class="st">${new Date(em).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})}<span class="mu">${num(n)} reproduções · ${esc(t)}</span></span><button type="button" data-volta="${esc(id)}" aria-label="Voltar à versão de ${new Date(em).toLocaleString('pt-BR')}">Voltar</button></div>`;
   let l=[],c=[];try{l=await copyList()}catch(e){}
-  let f=bkGet()[0];const show=()=>{const q=$('#copias');if(!q)return;q.innerHTML=`<p class="mu">Último backup em arquivo: ${f?new Date(f).toLocaleDateString('pt-BR'):'nenhum'}.</p>${l.map(x=>row(x.id,x.em,x.note||WHY[x.why],x.n)).join('')}${c.sort((a,z)=>z.em-a.em).map(x=>row(x.slot,x.em,'na nuvem',x.n)).join('')}${l.length||c.length?'':'<p class="mu">A primeira cópia é feita um minuto depois de abrir o app.</p>'}`};
+  let f=bkGet()[0];const show=()=>{const q=$('#copias');if(!q)return;$('#bkdata').textContent=`Último backup em arquivo: ${f?new Date(f).toLocaleDateString('pt-BR'):'nenhum'}.`;q.innerHTML=`${l.map(x=>row(x.id,x.em,x.note||WHY[x.why],x.n)).join('')}${c.sort((a,z)=>z.em-a.em).map(x=>row(x.slot,x.em,'na nuvem',x.n)).join('')}${l.length||c.length?'':'<p class="mu">A primeira cópia é feita um minuto depois de abrir o app.</p>'}`};
   show();try{c=await cloudList();f=(await bkDates())[0];show()}catch(e){}
 }
-export const copiesHTML=()=>'<h3 class="sy-h" aria-level="2">Versões anteriores</h3><p class="mu">O app guarda cópias sozinho: uma por dia neste aparelho e uma por semana na nuvem.</p><div id="copias"></div><p style="margin-bottom:0"><button type="button" data-copia>Guardar uma agora</button></p>';
+// a lista fica fechada: só aparece para quem quer voltar a uma versão
+export const copiesHTML=()=>`<p class="mu" id="bkdata"></p><details class="ovs" data-sec="ovol" ${OPEN.ovol?'open':''}><summary>Voltar a uma versão anterior</summary><p class="mu">O app guarda cópias sozinho: uma por dia neste aparelho e uma por semana na nuvem.</p><div id="copias"></div><p style="margin-bottom:0"><button type="button" data-copia>Guardar uma agora</button></p></details>`;
 /* ---------- eventos ---------- */
 let touched=0;
 export function initCopies(){

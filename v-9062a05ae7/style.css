@@ -1519,7 +1519,7 @@ input[type=search]+.vbar{margin-top:var(--g)}
 /* ===================== Buscar e Listas ===================== */
 .sb.hub .grid.hg{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:0}
 @media (min-width:601px){
-  .sb.hub .grid.hg{grid-template-columns:repeat(5,minmax(0,1fr))}
+  .sb.hub .grid.hg{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
 .sb.lcs .grid.lg{grid-template-columns:minmax(0,1fr);gap:var(--g);padding:0}
 @media (min-width:601px){
@@ -1655,15 +1655,26 @@ input[type=search]+.vbar{margin-top:var(--g)}
 
 /* ===================== Páginas de artista, álbum e música ===================== */
 .bd>img{
-  position:absolute;
-  left:-10%;
-  top:-20%;
-  width:120%;
-  height:140%;
+  /* acompanha a rolagem sem sair do lugar, com sobra dos lados para a borda do desfoque não aparecer.
+     sticky e não fixed: a animação de entrada move a página e tiraria o fixed do lugar */
+  position:sticky;
+  display:block;
+  top:-20vh;
+  margin:-20vh -20%;
+  width:140%;
+  max-width:none;
+  height:140vh;
   object-fit:cover;
-  filter:blur(26px);
-  opacity:.6;
+  filter:blur(max(40px,7vw)) saturate(1.4);
+  opacity:.32;
+  will-change:transform;
 }
+/* rodapé à vista: o fundo passa por trás dele (a conta é a altura do .end) */
+body:not(.pr):has(>.end:not([style*=none])) .bd{bottom:calc(-58px - var(--barh) - var(--barb))}
+/* em cima do fundo colorido: textos secundários mais claros, linhas e quadros translúcidos */
+main:has(>.bd>img){--tx:#f2f2f2;--mu:#d0d0d0;color:var(--tx);--ln:#ffffff24;--card:#00000059}
+main>.bd~*{position:relative;z-index:1}
+main>.bd~.hero{position:static}
 
 /* ===================== Capas, cartões e grades ===================== */
 .cv:not(.has){background-image:var(--grip)}
@@ -1728,7 +1739,7 @@ input[type=search]+.vbar{margin-top:var(--g)}
   overflow-wrap:break-word!important;
   white-space:normal!important;
 }
-#sres .grid.cards,#res .grid.cards,#alist .grid.cards{gap:8px}
+#sres .grid.cards,#res .grid.cards,#alist .grid.cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 /* cartões sem os pontinhos: o menu abre segurando o dedo (ou com o botão direito). O botão ⋮ continua lá, invisível, para o teclado e o VoiceOver */
 #main .cd .dots{
   position:absolute;
@@ -1900,18 +1911,17 @@ input[type=search]+.vbar{margin-top:var(--g)}
 .lb{position:relative;overflow:hidden;border-radius:var(--r);background:#1c1c1c var(--grip)}
 
 /* ===================== Páginas de artista, álbum e música ===================== */
-/* páginas de artista, álbum e música */
+/* fundo: a capa desfocada na tela inteira (artista, álbum, música e lista) */
 .bd{
   position:absolute;
   top:0;
   left:0;
   right:0;
+  bottom:0;
   overflow:hidden;
+  overflow:clip;
   pointer-events:none;
   z-index:0;
-  -webkit-mask-image:linear-gradient(#000,#000a 45%,#0000);
-  mask-image:linear-gradient(#000,#000a 45%,#0000);
-  height:180px;
 }
 
 /* ===================== Listas roláveis e linhas ===================== */
@@ -2321,11 +2331,12 @@ input[type=search]+.vbar{margin-top:var(--g)}
 
 /* ===================== Base da página ===================== */
 .end{
-  font:11px var(--mono);
+  font:11px/14px var(--mono);
   letter-spacing:2px;
   color:var(--mu);
   text-transform:uppercase;
   transition:opacity .2s;
+  position:relative;
   padding-top:16px;
   padding-bottom:calc(var(--barh) + var(--barb) + 28px);
 }
@@ -2420,6 +2431,7 @@ input[type=search]+.vbar{margin-top:var(--g)}
 #syncbox .sy-m{margin:0 0 8px}
 #syncbox .sy-m:empty{display:none}
 .card .sy-h{margin:18px 0 4px;font-size:14px}
+.opx .ovs summary{min-height:44px;font-size:14px}
 #syncbox .two{margin-top:12px}
 /* área de toque maior que o desenho: o dedo acerta sem mudar o visual */
 :is(.hbk,#main>button[data-back],.vt button,[data-logout]){position:relative}

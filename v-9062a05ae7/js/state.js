@@ -9,7 +9,7 @@ export const OPEN={};
 export const state={
   // ---------- tela aberta ----------
   tab:'Início', // tela da barra de baixo
-  sub1:'', // cartão aberto dentro de Buscar: '' (nenhum), listas, add ou dia
+  sub1:'', // cartão aberto dentro de Buscar: '' (nenhum), listas, add, recentes ou dia
   list:'', // lista aberta
   artist:'', // página do artista (chave)
   album:'', // página do álbum (chave)
