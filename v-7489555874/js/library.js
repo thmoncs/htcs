@@ -1,7 +1,7 @@
 // O diário em memória: chaves, artistas, álbuns, agrupamentos
 import {itunes} from './catalog.js';
 import {saveLocal} from './database.js';
-import {editPlay, putPlay} from './plays.js';
+import {delPlay, editPlay, putPlay} from './plays.js';
 import {render} from './screens.js';
 import {S, state} from './state.js';
 import {tCache} from './stats.js';
@@ -13,6 +13,24 @@ export function addPlay(key,t,ar,tr,al,ms,src){
   const old=S.plays[key];
   if(old){if(!old[3]&&al)editPlay(key,p=>{p[3]=al});return 0}
   putPlay(key,[t,ar,tr,al||'',ms||0,src]);return 1;
+}
+
+// Se está na biblioteca, foi ouvida: a música da biblioteca sem nenhum play conta 1, sem data (chave lb|artista|música). Só acrescenta.
+// A mesma música com play em outra grafia ou versão já conta. Quem chama faz o rebuild() depois. Devolve quantas entraram
+export const songId=(ar,tr)=>mainArtist(ar)+'|'+(lzName(baseTitle(tr))||norm(tr));
+export function libPlays(dry){
+  if(!LIB.length)return 0;
+  const have=new Set();for(const {p} of tally(ALL))have.add(songId(p[1],p[2]));
+  let n=0;for(const p of LIB){const k=songId(p[1],p[2]),key='lb|'+k;
+    if(!p[1]||!p[2]||have.has(k)||S.plays[key]||S.deleted[key])continue;have.add(k);n++;
+    if(!dry)putPlay(key,[1,p[1],p[2],p[3],p[4]||0,'x',p[6]||''])}
+  return n;
+}
+// a importação trouxe os plays de verdade dessas músicas: o play sem data que estava no lugar deles sai
+export function libReal(had){
+  const l=Object.keys(S.plays).filter(k=>k.startsWith('lb|'));if(!l.length)return;
+  const now=new Set();for(const k in S.plays)if(!had.has(k)&&!/^(m|lb)\|/.test(k))now.add('lb|'+songId(S.plays[k][1],S.plays[k][2]));
+  for(const k of l)if(now.has(k))delPlay(k);
 }
 
 /* ---------- agregação ---------- */

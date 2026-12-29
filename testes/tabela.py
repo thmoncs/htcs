@@ -24,6 +24,8 @@ def xlsx(linhas,antes=()):
         z.writestr('xl/sharedStrings.xml',f'<sst {N}>'+''.join(f'<si><r><t>{e(t[:2])}</t></r><r><t xml:space="preserve">{e(t[2:])}</t></r><rPh><t>fonetica</t></rPh></si>' for t in ss)+'</sst>')
     return b.getvalue()
 VE='''async()=>{const {S}=await import('/js/state.js');return JSON.parse(JSON.stringify({lib:Object.fromEntries(Object.entries(S.plays).filter(([k])=>k.startsWith('tb|')).map(([k,p])=>[k.slice(3),p.slice(1)])),outros:Object.keys(S.lib).length,datas:Object.entries(S.plays).filter(([k])=>k.startsWith('tb|')).map(([,p])=>p[0]),plays:Object.fromEntries(Object.entries(S.plays).filter(([k])=>!k.startsWith('tb|'))),covers:S.covers,deleted:S.deleted,cfg:S.cfg}))}'''
+def tira(a,n): # tira o que veio de uma tabela, para o teste seguinte começar limpo (a tela não tem mais esse botão)
+    a.pg.evaluate("async n=>{const {S}=await import('/js/state.js'),{delPlay}=await import('/js/plays.js'),{rebuild}=await import('/js/library.js'),{save}=await import('/js/sync.js');for(const k of Object.keys(S.plays))if(/^(tb|lb)\\|/.test(k)&&S.plays[k][7]===n)delPlay(k);rebuild();await save('plays')}",n);a.settle(900)
 with sync_playwright() as pw:
     br=pw.chromium.launch(args=h.ARGS);U=h.srv(h.PASTA)
     def novo(**k):
@@ -64,8 +66,8 @@ with sync_playwright() as pw:
     b=a.pg.evaluate('''async()=>{const B=await import('/js/backup.js'),{S}=await import('/js/state.js');const {blob}=await B.build({...S}),r=await B.readBackup(blob);return [r.bad,Object.keys(r.data.plays).filter(k=>k.startsWith('tb|')).length]}''')
     ok('vão no backup, e voltam inteiras',b==[0,3],b)
     a.pg.evaluate('''async()=>{const {state}=await import('/js/state.js'),{render}=await import('/js/screens.js');state.song='';state.tab='Buscar';state.sub1='add';render()}''');a.settle()
-    ok('a tela lista a tabela','minha lista' in a.pg.inner_text('.tbx') and '3 músicas' in a.pg.inner_text('.tbx'),a.pg.inner_text('.tbx'))
-    h.c('[data-tirar]')(a);h.c('#ask [type=submit]')(a);a.settle(600);v=val(a);ok('Tirar remove só as da tabela e deixa os plays',not v['lib'] and v['outros']==1 and any(x[2].startswith('Nunca Lançada') for x in v['plays'].values()),v['lib'])
+    t=a.pg.inner_text('.tbx');ok('a tela só tem o botão da tabela padrão e o de escolher, sem a lista do que já entrou','minha lista' not in t and not a.pg.query_selector('.tbx .row, [data-tirar]') and 'Baixar tabela padrão' in t and 'Escolher tabela' in t,t)
+    tira(a,'minha lista');v=val(a);ok('sem a tabela, os outros plays continuam',not v['lib'] and v['outros']==1 and any(x[2].startswith('Nunca Lançada') for x in v['plays'].values()),v['lib'])
     # Excel: título antes do cabeçalho, aba vazia, hora do Excel, segundos e data
     X=[['Música','Artista','Segundo artista','Duração','Quando ouvi'],['Faixa & Um','Pessoa','Convidada',225/1440,''],['Faixa Dois','Pessoa','',225/86400,45413.75],['Faixa Três','Pessoa','','5:10','31/02/2024'],['Faixa Quatro','Pessoa','',1.0833333333,'']]
     p,m=manda(a,'planilha.xlsx',xlsx(X,antes=[['Minhas músicas']]));v=val(a);d={x[1]:x for x in v['lib'].values()}
@@ -93,9 +95,8 @@ with sync_playwright() as pw:
     r=[]
     for q in ('60','60','7','1.200'):manda(a,'plays.csv',CP%q);r.append((conta('Muitas'),conta('No Dia')))
     ok('mandar de novo troca o número de plays, para mais ou para menos',r==[(60,3),(60,3),(7,3),(1200,3)],r)
-    a.pg.evaluate('''async()=>{const {state}=await import('/js/state.js'),{render}=await import('/js/screens.js');state.tab='Buscar';state.sub1='add';render()}''');a.settle();t=a.pg.evaluate("()=>[...document.querySelectorAll('.tbx .row')].find(r=>r.textContent.includes('plays')).textContent")
-    ok('a lista de tabelas conta músicas, não plays','3 músicas' in t,t)
-    h.c('[data-tirar=plays]')(a);h.c('#ask [type=submit]')(a);a.settle(900);ok('Tirar leva todos os plays da tabela',[conta(x) for x in ('Muitas','Uma','No Dia')]==[0,0,3],[conta(x) for x in ('Muitas','Uma','No Dia')])
+    a.pg.evaluate('''async()=>{const {state}=await import('/js/state.js'),{render}=await import('/js/screens.js');state.tab='Buscar';state.sub1='add';render()}''');a.settle()
+    tira(a,'plays')
     # tabela padrão: baixa pelo botão, abre no Excel, tem todas as colunas, e cada uma chega no lugar certo
     import openpyxl
     def baixa():

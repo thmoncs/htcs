@@ -9,3 +9,7 @@ export const ARTIST_GENRE={'frank ocean':'R&B'};
 
 // gêneros largos (para achar o "nanogênero", o mais específico)
 export const GBROAD=new Set(['r&b/soul','pop','música pop','pop music','rock','rock music','música rock','hip hop','hip-hop','hip hop music','música hip hop','rap','r&b','rhythm and blues','contemporary r&b','r&b contemporâneo','soul','soul music','música soul','funk','electronic music','música eletrônica','electronic','eletrônica','dance','dance music','jazz','country','country music','sertanejo','música sertaneja','mpb','música popular brasileira','reggae','indie','indie music','alternative rock','rock alternativo','pop rock','singer-songwriter','cantautor','folk','folk music','blues','latin music','música latina','world music','trap','trap music','dance-pop','pop rap','electropop','teen pop','alternative','alternative music','música alternativa','pop latino','latin pop','soundtrack','trilha sonora','classical music','música clássica','gospel','gospel music','música gospel','instrumental','experimental music','música experimental']);
+
+// nomes trocados só na estatística "Tudo" (os dados guardados não mudam)
+export const TUDO_GENRE={'Pop':'R&B','R&B':'Soul'};
+export const TUDO_NANO={'pop-rap':'under-rap'};

@@ -1,27 +1,28 @@
 // Tela de Estatísticas: quadros, gráficos e relatório
 import {timed} from './diag.js';
-import {ARTIST_GENRE, GBROAD} from './data/genres.js';
+import {ARTIST_GENRE, GBROAD, TUDO_GENRE, TUDO_NANO} from './data/genres.js';
 import {durBusy} from './durations.js';
+import {ndMax, noDurHTML} from './durations-manual.js';
 import {artistGenres, genreFill, genreOf} from './genres.js';
 import {ALL, GC, akn, albKey, artKey, artistsOf, baseTitle, group, lastDated, skn, songKey, tally} from './library.js';
 import {OPEN, S, state} from './state.js';
 import {
   PRESETS, aggregate, dayStats, durMap, firstSeen, minutesOf, monthsWithData, pickR, rBounds, rangeOf, setMinutes, statBlock
 } from './stats.js';
-import {det} from './ui.js';
 import {$, MOL, WDL, dkey, dshort, durTxt, esc, fmtTime, hm, num, pct, pct1, pday, rspan} from './utils.js';
 
 // a tela pronta de cada período fica guardada até os plays (ou os gêneros) mudarem
 let rbC=null;
 
 export function bodyHTML(){
-  const key=[dkey(new Date()),state.rMode,state.rMonth,state.rYear,state.rFrom,state.rTo,gMetric,durBusy,OPEN.nodur,Object.keys(S.car).length].join('|');
+  const key=[dkey(new Date()),state.rMode,state.rMonth,state.rYear,state.rFrom,state.rTo,gMetric,durBusy,ndMax,OPEN.nodur,Object.keys(S.car).length].join('|');
   if(rbC?.gc!==GC)rbC={gc:GC,m:new Map()};
   let h=rbC.m.get(key);if(h===undefined)rbC.m.set(key,h=timed('est',reportBody));return h;
 }
 
 /* ---------- Estatísticas: gráficos e retrospectiva ---------- */
-export let gMetric='t',rPreset='30d';
+export let gMetric=state.rankBy,rPreset='30d';
+export const setMetric=v=>{gMetric=v}; // as Estatísticas abrem no que está escolhido nas Opções
 
 const kpi=(v,label,sub='')=>`<div class="kpi"><span>${label}</span><b>${v}</b><small>${sub||'&nbsp;'}</small></div>`;
 
@@ -51,7 +52,11 @@ export function renderReport(m){
   $('#rbody').innerHTML=bodyHTML();
 }
 
-export const reRenderReport=()=>{rbC=null;const rb=$('#rbody');if(rb&&state.tab==='Estatísticas'&&!state.song&&!state.album&&!state.artist)rb.innerHTML=bodyHTML()};
+// quem está digitando uma duração não perde o campo: a tela é refeita quando sair dele
+let late=false;
+export const typingDur=()=>!!document.activeElement?.matches?.('[data-dur]');
+export const lateReport=()=>{if(late&&!typingDur())reRenderReport()};
+export const reRenderReport=()=>{rbC=null;late=typingDur();if(late)return;const rb=$('#rbody');if(rb&&state.tab==='Estatísticas'&&!state.song&&!state.album&&!state.artist)rb.innerHTML=bodyHTML()};
 
 const hbars=(rows,tot)=>{const max=Math.max(1,...rows.map(r=>r[1]));return rows.map(([l,v])=>
   `<div class="hb"><span class="hbl" title="${esc(l)}">${esc(l)}</span><span class="hbt"><i style="width:${Math.max(2,v/max*100)}%"></i></span><span class="mu hbv">${pct1(v,tot)}%</span></div>`).join('')};
@@ -76,8 +81,8 @@ function reportBody(){
   const card=(t,body,extra='')=>`<div class="card"><h2 style="margin-top:0">${t}${extra?` <span class="mu" style="font-weight:400;font-size:13px">${extra}</span>`:''}</h2>${body}</div>`;
 
   // ----- gêneros (Apple) e nanogêneros (Wikidata, pelos artistas) -----
-  const gt=new Map();let known=0;const needG=[];
-  for(const {f,p,c} of rows){const g=genreOf(p),v=gMetric==='t'?f.mn*c:c;if(g&&(v||tot)){gt.set(g,(gt.get(g)||0)+v);known+=v}else needG.push(p[3]?akn(p):skn(p))}
+  const gt=new Map(),tudo=state.rMode==='tudo';let known=0;const needG=[];
+  for(const {f,p,c} of rows){const g0=genreOf(p),g=tudo&&TUDO_GENRE[g0]||g0,v=gMetric==='t'?f.mn*c:c;if(g&&(v||tot)){gt.set(g,(gt.get(g)||0)+v);known+=v}else needG.push(p[3]?akn(p):skn(p))}
   if(needG.length)genreFill(needG);
   const gRows=[...gt].sort((a,b)=>b[1]-a[1]).slice(0,6);
   const topA=arts.slice(0,40),needA=topA.filter(o=>!(o.k in S.agen)).map(o=>o.name);
@@ -85,7 +90,7 @@ function reportBody(){
   const nt=new Map();
   for(const o of topA){const fix=ARTIST_GENRE[o.k],gs=fix?[fix]:S.agen[o.k]||[],t=gMetric==='t'?(time.get('a'+o.k)||0):o.n;for(const g of gs)nt.set(g,(nt.get(g)||0)+t)}
   const nRows=[...nt].sort((a,b)=>b[1]-a[1]);
-  const nano=nRows.filter(([g])=>!GBROAD.has(g.toLowerCase()));
+  const nano=nRows.filter(([g])=>!GBROAD.has(g.toLowerCase())).map(([g,v])=>[tudo&&TUDO_NANO[g.toLowerCase()]||g,v]);
   const genreCard=!tot?'':card('Gêneros que lideraram',
     (gRows.length?`<div class="gbig"><b>${esc(gRows[0][0])}</b><span class="mu">${pct(gRows[0][1],known)}% do que tem gênero</span></div>${hbars(gRows,known)}`
       :'<p class="mu">Descobrindo os gêneros…</p>')+
@@ -132,18 +137,7 @@ function statsHTML(plays,all=plays,nums=true){
   for(const {p,c} of tally(plays)){const d=dur.get(skn(p));if(d)ms+=d*c;else unknown+=c}
   const min=Math.round(ms/6e4);
   return (nums?statBlock([],[['Tempo',durTxt(min)],['Plays',num(plays.length)],['Músicas',num(group(all,songKey).length)],['Álbuns',num(group(all,albKey).length)],['Artistas',num(group(all,artKey).length)]]):'')
-  +(unknown?`<p class="mu">${num(unknown)} ${unknown>1?'plays sem duração ficaram':'play sem duração ficou'} fora do tempo. O app busca sozinho.</p>`:'')+`
-  ${unknown?noDurHTML(plays,dur):''}`;
-}
-
-// músicas sem duração: lista com um campo para digitar (ex.: 3:45)
-function noDurHTML(plays,dur){
-  const list=group(plays.filter(p=>!dur.get(skn(p))),songKey);
-  return det('nodur',`Músicas sem duração (${num(list.length)})`,
-    `<p class="mu">${durBusy?'Buscando as durações sozinho, pode continuar usando o app…':'O app busca essas durações sozinho no Deezer, na Apple e no SoundCloud. As que não existem em lugar nenhum ficam com a duração média.'}</p>
-    <p><button data-autodur>${durBusy?'Buscando…':'Buscar agora'}</button></p>`+
-    list.slice(0,60).map(o=>`<div class="row"><span class="st">${esc(baseTitle(o.p[2]))} <span class="mu">${esc(o.p[1])} · ${num(o.n)}×</span></span></div>`).join('')
-    +(list.length>60?`<p class="mu">e mais ${num(list.length-60)}.</p>`:''),false);
+  +(unknown?`<p class="mu">${num(unknown)} ${unknown>1?'plays sem duração ficaram':'play sem duração ficou'} fora do tempo. O app busca sozinho.</p>`:'')+noDurHTML(plays,dur);
 }
 
 // estatísticas do artista (com D: seis quadros), do álbum e da música (quatro quadros; a música mostra a duração no lugar de Músicas)

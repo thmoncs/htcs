@@ -21,9 +21,20 @@ export function playTimes(keyFn,id){
   tCache.set(id,{len:ALL.length,top:ALL[0],m});return m;
 }
 
+// do mais para o menos ouvido, por tempo ou por plays (Opções). A lista já chega por plays, que decide os empates
+const ranked=new WeakMap(); // a lista inteira não é ordenada de novo a cada letra da busca
+export function byRank(list,kind,key=o=>o.k){
+  if(state.rankBy==='p')return list;
+  const ix=statIdx(kind),c=ranked.get(list);if(c?.ix===ix)return c.l;
+  const ms=x=>ix.get(key(x))?.ms||0,l=[...list].sort((x,y)=>ms(y)-ms(x));ranked.set(list,{ix,l});return l;
+}
+
 // sem play (só na biblioteca) fica sempre no fim quando a ordem depende de plays ou datas
 export function sortItems(list,{key,name,n,keyFn,id}){
-  if(state.sortBy==='top')return list;
+  const kind={s:'song',a:'album',r:'artist'}[id];
+  if(state.sortBy==='top')return list; // já vem de byRank
+  if(state.sortBy==='low'&&state.rankBy==='t'){ // sem duração conhecida vem depois das que têm, e sem play fica no fim
+    const ix=statIdx(kind),r=x=>n(x)===0?2:ix.get(key(x))?.ms>0?0:1;return [...list].sort((x,y)=>r(x)-r(y)||(ix.get(key(x))?.ms||0)-(ix.get(key(y))?.ms||0)||n(x)-n(y)||coll.compare(name(x),name(y)))}
   const T=state.sortBy==='last'||state.sortBy==='new'||state.sortBy==='old'?playTimes(keyFn,id):null;
   const by=(f,dir)=>(x,y)=>{const a=T.get(key(x))?.[f],b=T.get(key(y))?.[f];if(a==null||b==null)return a==null&&b==null?coll.compare(name(x),name(y)):a==null?1:-1;return dir*(a-b)};
   const cmp={low:(x,y)=>(n(x)===0)-(n(y)===0)||n(x)-n(y)||coll.compare(name(x),name(y)),

@@ -3,6 +3,7 @@ import {PL_RE, itunes, playlistFromLink, soundcloud, spotifyTitle} from './catal
 import {addPlay, baseTitle, rebuild, songKey} from './library.js';
 import {S} from './state.js';
 import {save, told} from './sync.js';
+import {tableHTML} from './table.js';
 import {ask} from './ui.js';
 import {$, esc, fmtTime, msg, norm, num, parseTime} from './utils.js';
 
@@ -20,7 +21,8 @@ export function renderAdd(m){
   <label>Álbum (opcional)<input type="text" name="al" placeholder="Nome do álbum"></label>
   <label>Duração (opcional)<input type="text" name="dur" inputmode="numeric" placeholder="3:45" autocomplete="off"></label>
   <label>Quando ouvi<input type="datetime-local" name="t" value="${now}" required></label>
-  <button class="go">Adicionar</button></form>`;
+  <button class="go">Adicionar</button></form>
+  ${tableHTML()}`;
 }
 
 let found=[];

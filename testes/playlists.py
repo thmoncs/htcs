@@ -35,6 +35,6 @@ with sync_playwright() as pw:
     a.pg.evaluate("async t=>{const {importFiles}=await import('/js/import.js');await importFiles([new File([t],'Streaming_History_Audio_2024.json')])}",json.dumps(r));a.settle(1500)
     V=[p for p in plays(a).values() if p[2]=='Nova'];ok('histórico importado depois não duplica',len(V)==1 and V[0][0]>1e11,V)
     a.pg.evaluate("async()=>{const {state}=await import('/js/state.js'),{render}=await import('/js/screens.js');state.tab='Buscar';state.sub1='add';render()}");a.settle()
-    h.c('[data-tirar=dois]')(a);h.c('#ask [type=submit]')(a);a.settle(900);V=plays(a);ok('Tirar leva só as que vieram dessa playlist',not any(p[2]=='さよなら' for p in V.values()) and any(p[2]=='Mais Uma' for p in V.values()) and all(k in V for k in A))
+    ok('a tela não lista as playlists importadas',not a.pg.query_selector('.tbx .row, [data-tirar]') and 'dois' not in a.pg.inner_text('.tbx'))
     ok('sem erros na página',not a.err,a.err[:4]);br.close()
 print('falhas:',len(BAD));sys.exit(bool(BAD))

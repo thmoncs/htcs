@@ -1,4 +1,5 @@
 // Busca automática das durações que faltam
+import {reRenderReport, typingDur} from './charts.js';
 import {deezer, itunes, scLoad} from './catalog.js';
 import {gs} from './gestures.js';
 import {ALL, baseTitle, group, rebuild, skn, songKey} from './library.js';
@@ -52,7 +53,7 @@ async function scDuration(k){
 // preenche sozinho as músicas sem duração (pela ordem de mais ouvidas)
 export let durBusy=false;
 
-// roda sozinho: ao abrir o app e depois de importar. Nada para fazer à mão.
+// roda sozinho: ao abrir o app e depois de importar. Quem quiser preenche à mão (durations-manual.js).
 // estimativa conferida termina em 1 ms; as antigas são procuradas mais uma vez, porque podem ter vindo de uma falha de internet
 let durErr=false;
 
@@ -61,11 +62,12 @@ export async function autoDurations(say=false){
   const dm=durMap(),list=group(ALL.filter(p=>{const k=skn(p),v=dm.get(k);return !v||(S.lest[k]===v&&!S.len[k]&&v%1000!==1)}),songKey).sort((a,b)=>b.n-a.n);
   if(!list.length)return;
   const tell=t=>{if(say)msg(t)},vals=[...dm.values()].sort((a,b)=>a-b),med=Math.floor((vals.length?vals[vals.length>>1]:210000)/1000)*1000+1;
-  durBusy=true;let ok=0,est=0,i=0,bad=0;if(state.tab==='Estatísticas')render();
+  durBusy=true;let ok=0,est=0,i=0,bad=0;if(state.tab==='Estatísticas')typingDur()?reRenderReport():render();
   try{
     for(const o of list){i++;tell(`Buscando durações… ${num(i)} de ${num(list.length)} (${num(ok)} encontradas). Pode deixar a página aberta.`);
       const bt=$('[data-autodur]');if(bt)bt.textContent=`Buscando… ${num(i)} de ${num(list.length)}`;
       durErr=false;const ms=await dzDuration(o.p[1],o.p[2])||await itDuration(o.p[1],o.p[2])||await scDuration(o.k);
+      if(S.len[o.k])continue; // você preencheu enquanto a busca rodava: vale a sua
       if(ms){S.len[o.k]=ms;ok++;bad=0}
       else if(durErr||!navigator.onLine){if(++bad>=6)break;continue} // falhou a busca: fica para a próxima vez
       else{S.lest[o.k]=med;est++;bad=0} // não existe em lugar nenhum: duração média das suas músicas

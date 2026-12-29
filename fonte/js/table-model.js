@@ -36,20 +36,29 @@ function zipOf(files){
   z.setUint32(0,0x06054b50,true);z.setUint16(8,files.length,true);z.setUint16(10,files.length,true);z.setUint32(12,size,true);z.setUint32(16,off,true);
   return new Blob([...out,...cd,z.buffer],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
 }
-export function modelo(){
+// make(cell,sheet) devolve o XML das duas abas: a da tabela, com o nome dado, e Como preencher
+function livro(nome,make){
   const N='xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"',R='http://schemas.openxmlformats.org/officeDocument/2006/relationships',H='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
-  const col=i=>String.fromCharCode(65+i),cell=(r,i,t,s)=>`<c r="${col(i)}${r}" t="inlineStr" s="${s}"><is><t xml:space="preserve">${x(t)}</t></is></c>`;
+  const col=i=>String.fromCharCode(65+i),cell=(r,i,t,s)=>t===''?`<c r="${col(i)}${r}" s="${s}"/>`:`<c r="${col(i)}${r}" t="inlineStr" s="${s}"><is><t xml:space="preserve">${x(t)}</t></is></c>`;
   const sheet=(widths,rows,st)=>`${H}<worksheet ${N}><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${widths.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" style="${st}" customWidth="1"/>`).join('')}</cols><sheetData>${rows.map((r,j)=>`<row r="${j+1}">${r.join('')}</row>`).join('')}</sheetData></worksheet>`;
   // estilos: 0 normal, 1 texto (para o Excel não trocar 4:28 por hora nem mexer nas datas), 2 cabeçalho, 3 cabeçalho obrigatório, 4 texto que quebra a linha
   const styles=`${H}<styleSheet ${N}><fonts count="2"><font><sz val="12"/><name val="Calibri"/></font><font><b/><sz val="12"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font></fonts><fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF3A3A3A"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FF1F6B4F"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="5"><xf/><xf numFmtId="49" applyNumberFormat="1"/><xf numFmtId="49" fontId="1" fillId="2" applyNumberFormat="1" applyFont="1" applyFill="1"/><xf numFmtId="49" fontId="1" fillId="3" applyNumberFormat="1" applyFont="1" applyFill="1"/><xf numFmtId="49" applyNumberFormat="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
-  const help=[['Coluna','Obrigatória?','O que colocar','Exemplo'].map((t,i)=>cell(1,i,t,2)),...MODELO.map(([n,q,d,e],j)=>[n,q?'Sim':'Não',d,e].map((t,i)=>cell(j+2,i,t,4)))];
+  const [aba1,aba2]=make(cell,sheet);
   const rel=(id,t,to)=>`<Relationship Id="${id}" Type="${R}/${t}" Target="${to}"/>`,RS='xmlns="http://schemas.openxmlformats.org/package/2006/relationships"',CTP='application/vnd.openxmlformats-officedocument.spreadsheetml.';
   return zipOf([
     ['[Content_Types].xml',`${H}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${CTP}sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="${CTP}worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="${CTP}worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="${CTP}styles+xml"/></Types>`],
     ['_rels/.rels',`${H}<Relationships ${RS}>${rel('rId1','officeDocument','xl/workbook.xml')}</Relationships>`],
-    ['xl/workbook.xml',`${H}<workbook ${N} xmlns:r="${R}"><sheets><sheet name="Músicas" sheetId="1" r:id="rId1"/><sheet name="Como preencher" sheetId="2" r:id="rId2"/></sheets></workbook>`],
+    ['xl/workbook.xml',`${H}<workbook ${N} xmlns:r="${R}"><sheets><sheet name="${x(nome)}" sheetId="1" r:id="rId1"/><sheet name="Como preencher" sheetId="2" r:id="rId2"/></sheets></workbook>`],
     ['xl/_rels/workbook.xml.rels',`${H}<Relationships ${RS}>${rel('rId1','worksheet','worksheets/sheet1.xml')}${rel('rId2','worksheet','worksheets/sheet2.xml')}${rel('rId3','styles','styles.xml')}</Relationships>`],
-    ['xl/worksheets/sheet1.xml',sheet(MODELO.map(m=>m[4]),[MODELO.map(([n,q],i)=>cell(1,i,n,q?3:2))],1)],
-    ['xl/worksheets/sheet2.xml',sheet([24,14,70,28],help,4)],
+    ['xl/worksheets/sheet1.xml',aba1],
+    ['xl/worksheets/sheet2.xml',aba2],
     ['xl/styles.xml',styles]]);
 }
+export const modelo=()=>livro('Músicas',(cell,sheet)=>{
+  const help=[['Coluna','Obrigatória?','O que colocar','Exemplo'].map((t,i)=>cell(1,i,t,2)),...MODELO.map(([n,q,d,e],j)=>[n,q?'Sim':'Não',d,e].map((t,i)=>cell(j+2,i,t,4)))];
+  return [sheet(MODELO.map(m=>m[4]),[MODELO.map(([n,q],i)=>cell(1,i,n,q?3:2))],1),sheet([24,14,70,28],help,4)];
+});
+// músicas sem duração, para preencher: list = [[música, artista, álbum]…]. A coluna Duração é texto, senão o Excel troca 4:28 por hora
+export const tabelaDur=list=>livro('Durações',(cell,sheet)=>[
+  sheet([36,28,30,12],[['Música','Artista','Álbum','Duração'].map((t,i)=>cell(1,i,t,i===3?3:2)),...list.map((l,j)=>[...l,''].map((t,i)=>cell(j+2,i,t,1)))],1),
+  sheet([24,80],[['Coluna','O que colocar'],['Duração','Minutos e segundos, como 4:28. Pode deixar vazio o que não souber.'],['Música, Artista e Álbum','Não mude: é por eles que o app acha a música.']].map((l,j)=>l.map((t,i)=>cell(j+1,i,t,j?4:2))),4)]);

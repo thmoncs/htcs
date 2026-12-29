@@ -1,6 +1,5 @@
 // Lista virtual: só as fileiras visíveis, mais uma margem, existem na página. Usada em Músicas, Álbuns e Artistas
 import {state} from './state.js';
-import {calm} from './utils.js';
 
 const FIRST=60,MARGIN=14; // itens da 1ª pintura (os mesmos que o ajuste de altura mede) e fileiras a mais de cada lado
 const V=new WeakMap();
@@ -52,19 +51,7 @@ export function vsync(box){
 }
 export function vsyncAll(){document.querySelectorAll('#main .sb').forEach(b=>V.has(b)&&vsync(b))}
 
-// Parou de rolar: encosta na fileira inteira mais perto
-let touch=false,tm=0;
-function settle(){
-  if(touch)return;
-  document.querySelectorAll('#main .sb.fill').forEach(b=>{const v=V.get(b);if(!v?.row)return;
-    const end=b.scrollHeight-b.clientHeight,y=Math.min(end,Math.round(b.scrollTop/v.row)*v.row);
-    if(b.scrollTop<end-1&&Math.abs(y-b.scrollTop)>1)b.scrollTo({top:y,behavior:calm.matches?'auto':'smooth'})});
-}
-const later=()=>{clearTimeout(tm);tm=setTimeout(settle,130)};
-
 /* ---------- eventos ---------- */
 export function initVirtual(){
-  document.addEventListener('scroll',e=>{vsyncAll();if(V.has(e.target))later()},{capture:true,passive:true});
-  addEventListener('touchstart',()=>{touch=true;clearTimeout(tm)},{passive:true});
-  for(const t of ['touchend','touchcancel'])addEventListener(t,e=>{if(!e.touches.length){touch=false;later()}},{passive:true});
+  document.addEventListener('scroll',vsyncAll,{capture:true,passive:true});
 }

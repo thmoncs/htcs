@@ -24,6 +24,7 @@ export const state={
   // ---------- preferências ----------
   view:'cards', // cards ou list
   sortBy:'top', // ordem das listas (ver SORTS em screens.js)
+  rankBy:'t', // o que faz algo ser mais ouvido: t (tempo) ou p (plays)
   // ---------- Estatísticas ----------
   rMode:'tudo', // tudo, ano, mes ou livre
   rMonth:'', // AAAA-MM
