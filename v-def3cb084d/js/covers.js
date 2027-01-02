@@ -14,6 +14,28 @@ export function cover(k,name){
   return `<div class="cv${ok?' has':''}" data-cv="${esc(k)}" style="background-color:hsl(${hue(k)} 35% 32%)"><span>${esc(String(name||'?')[0]||'?')}</span>${ok?imgTag(u):''}</div>`;
 }
 
+/* ---------- trocar de página sem piscar ---------- */
+// Uma foto recém-criada leva alguns quadros para aparecer, mesmo já baixada: nesse meio tempo só havia o fundo preto.
+// Por isso as fotos que já estavam prontas são reaproveitadas, e o fundo da página anterior só sai quando o da nova está pronto
+const prontas=new Map(),PRONTAS=60; // endereço -> a própria imagem, das vistas por último
+const pronta=i=>!!i&&i.complete&&i.naturalWidth>0;
+export function holdPhotos(m){ // chamar antes de redesenhar; a função devolvida, depois
+  m.querySelectorAll('.cv>img').forEach(i=>{if(!pronta(i))return;const u=i.getAttribute('src');prontas.delete(u);prontas.set(u,i)});
+  for(const u of prontas.keys()){if(prontas.size<=PRONTAS)break;prontas.delete(u)}
+  const velho=[...m.querySelectorAll(':scope>.bd')].find(b=>pronta(b.querySelector('img')));
+  return ()=>{
+    m.querySelectorAll('.cv>img').forEach(i=>{const o=prontas.get(i.getAttribute('src'));if(!o||o===i||o.isConnected||!pronta(o))return;o.decoding='sync';i.replaceWith(o)});
+    const novo=m.querySelector(':scope>.bd'),a=velho?.querySelector('img'),b=novo?.querySelector('img');
+    if(!a||!b||velho.isConnected||getComputedStyle(novo).display==='none')return;
+    if(a.getAttribute('src')===b.getAttribute('src')){b.replaceWith(a);return}
+    velho.getAnimations().forEach(x=>x.cancel());velho.classList.add('ant');novo.after(velho);b.loading='eager';novo.style.opacity=0;
+    let fim=false;const troca=()=>{if(fim)return;fim=true;novo.style.opacity='';if(!velho.isConnected||!novo.isConnected)return;
+      const o={duration:220,easing:'linear',fill:'both'};
+      novo.animate([{opacity:0},{opacity:1}],{duration:220,easing:'linear'});velho.animate([{opacity:1},{opacity:0}],o).onfinish=()=>velho.remove()};
+    b.decode().then(troca,troca);setTimeout(troca,1500); // foto que demora ou falha: não segura a anterior para sempre
+  };
+}
+
 // a tela de Estatísticas faz muita conta: fica pronta de antemão, para o arraste não engasgar (refeita quando os plays mudam)
 let cvAll=null;
 

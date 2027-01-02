@@ -119,7 +119,7 @@ export function putBack(p){fitBoxes();document.querySelectorAll('#main .sb').for
 export function seeMore(){
   const get=()=>[...document.querySelectorAll('#main .sb')].map(b=>[...b.querySelectorAll('.row,.grid>*')]);
   const id=e=>{const x=e.matches('[data-song],[data-alb],[data-art]')?e:e.querySelector('[data-song],[data-alb],[data-art]');return x&&(x.dataset.song||x.dataset.alb||x.dataset.art)};
-  const p=scrolls(),old=get();state.limit+=120;render();
+  const p=scrolls(),old=get();state.limit+=120;render(true);
   // os itens que já estavam na tela são reaproveitados: as capas não piscam
   get().forEach((l,b)=>l.forEach((e,i)=>{const o=old[b]?.[i];if(o&&id(o)===id(e))e.replaceWith(o)}));
   putBack(p);

@@ -7,7 +7,7 @@ import {dbGet} from './database.js';
 import {mosaico} from './globe.js';
 import {ALL, rebuild} from './library.js';
 import {closeMenu} from './menu.js';
-import {gota, swStop} from './navigation.js';
+import {swStop} from './navigation.js';
 import {render} from './screens.js';
 import {unsent, wipeAll} from './plays.js';
 import {S, state} from './state.js';
@@ -156,7 +156,7 @@ export function lockMsg(t){const e=$('#lock .lm');if(e)e.textContent=t}
 
 function updDots(){document.querySelectorAll('#lock .dt i').forEach((d,i)=>d.classList.toggle('f',i<pin.length))}
 
-function shake(t){const l=$('#lock');if(!l)return;l.classList.remove('see');lockMsg(t);pin='';updDots();l.classList.remove('shake');void l.offsetWidth;l.classList.add('shake')}
+function shake(t){const l=$('#lock');if(!l)return;lockMsg(t);pin='';updDots();l.classList.remove('shake');void l.offsetWidth;l.classList.add('shake')}
 
 const lockErr=e=>e.status===429?'Muitas tentativas. Espere um pouco e tente de novo.':/load failed|failed to fetch|network/i.test(e.message)?'Sem conexão com a internet. Confira e tente de novo.':
   e.status>=500?'O servidor não respondeu direito. Tente de novo daqui a pouco.':sbError(e.message);
@@ -178,8 +178,23 @@ export function pinKey(k){
   if(pin.length===n){const c=pin,f={pin:byPin,conta:byAccount,codigo:byCode,novo:byNew,repete:byRepeat}[st];pinBusy=true;setTimeout(()=>run(()=>f(c)),40)}
 }
 
-// já desbloqueado antes neste aparelho: abre na hora, mesmo sem internet
-function openNow(){hideLock();mosaico.cloud();updSyncBox();queueSync(0)}
+// O app só aparece pronto: primeiro chega o que mudou na nuvem e o globo é desenhado, tudo atrás da entrada; depois ela sai.
+// Sem internet, ou com ela lenta demais (ms), abre com o que já está aqui e atualiza depois
+async function arrive(ms){
+  if(!navigator.onLine)return false;
+  document.body.classList.add('opening');if(!state.opening)lockMsg('Atualizando seu diário…');
+  return await Promise.race([sync(true).then(()=>true),sleep(ms).then(()=>false)]);
+}
+async function reveal(done){
+  state.opening=false;
+  if(!sess||!$('#lock')){document.body.classList.remove('opening');return} // o servidor recusou a sessão: a entrada continua na tela
+  if(ALL.length&&state.autoImp){state.autoImp=false;if(state.tab==='Opções')state.tab='Início'}
+  try{render();await mosaico.prepare()}finally{document.body.classList.remove('opening');if(sess)hideLock()}
+  if(!sess)return;
+  mosaico.cloud();updSyncBox();if(!done)queueSync(0);
+}
+// já desbloqueado antes neste aparelho: abre mesmo sem internet
+async function openNow(){await reveal(await arrive(6000))}
 const mine=async()=>['',sess.user.id].includes(await dataOwner());
 
 async function byPin(code){
@@ -297,17 +312,15 @@ async function unlocked(j,v){
   state.shadow=null;
   if(!ALL.length){ // aparelho vazio ou aba anônima: abre já com tudo, sem mostrar a tela pela metade
     S.cfg={};state.opening=true;lockMsg('Abrindo seu diário…');document.body.classList.add('opening');
-    // 1º o pacote do globo (pequeno), que já aparece; o diário desce enquanto isso
+    // o pacote do globo (pequeno) já deixa as capas no lugar; ele não aparece antes do diário, porque os números dele são os da última vez
     const mP=getKV('snap','meta');mP.catch(()=>{});
-    const pk=mosaico.packOpen(()=>state.opening).catch(e=>{console.warn('pacote',e);return false});pk.then(ok=>{if(!ok||!state.opening)return;$('#lock')?.classList.add('see');
-      document.querySelectorAll('#bar button').forEach(b=>b.classList.toggle('on',b.dataset.tab==='Início'));gota.to(0)});
+    const pk=mosaico.packOpen(()=>state.opening).catch(e=>{console.warn('pacote',e);return false});
     await Promise.race([pk,sleep(1800)]);
-    let ok=false;try{ok=await snapOpen(mP)}catch(e){console.warn('retrato',e)}
+    let ok=false,done=true;try{ok=await snapOpen(mP)}catch(e){console.warn('retrato',e)}
     if(!ok){state.shadow=null;await sync(true)}
-    state.opening=false;document.body.classList.remove('opening');
-    if(ALL.length||ok){rebuild();loadPrefs();if(state.autoImp){state.autoImp=false;state.tab='Início'}}
+    else{rebuild();lockMsg('Abrindo seu diário…');done=await arrive(8000)} // o retrato pode ter dias: traz o que mudou desde ele
+    if(ALL.length||ok){rebuild();loadPrefs()}
+    return reveal(done);
   }
-  hideLock();render();mosaico.cloud();
-  await sync();
-  if(ALL.length&&state.autoImp&&state.tab==='Opções'){state.autoImp=false;state.tab='Início';render()}
+  return reveal(await arrive(8000));
 }

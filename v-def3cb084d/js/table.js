@@ -5,7 +5,7 @@
 import {safetyCopy} from './copies.js';
 import {CC} from './data/countries.js';
 import {csv, unzip} from './import.js';
-import {baseTitle, mainArtist, rebuild, songId, songKey, splitArtists, splitRaw, isNew, stamp} from './library.js';
+import {baseTitle, mainArtist, rebuild, songId, songKey, splitArtists, splitRaw, stamp} from './library.js';
 import {allOrNothing, delPlay, editPlay, putPlay} from './plays.js';
 import {render} from './screens.js';
 import {S, state} from './state.js';
@@ -154,7 +154,7 @@ function put(list,name){
   try{return allOrNothing(()=>{
     const ix=known(),lists=new Map(),n={add:0,upd:0,had:0,plays:0},was=new Map(),now=Date.now();let i=0;
     for(const k in S.plays)if(k.startsWith(PRE)&&MORE.test(k)){const b=k.replace(MORE,'');was.set(b,Math.max(was.get(b)||1,+k.slice(b.length+3)))}
-    for(const x of list){i++;const mark=isNew(x.ar,x.tr)?p=>stamp(p,now-i):p=>p;delPlay('lb|'+songId(x.ar,x.tr)); // o play automático da biblioteca dá lugar ao da tabela
+    for(const x of list){i++;const mark=p=>stamp(p,now-i);delPlay('lb|'+songId(x.ar,x.tr)); // o play automático da biblioteca dá lugar ao da tabela
       // do artista principal: foto (a escolhida à mão nunca muda), estilos e país
       if(x.ft_||x.es.length||x.pa){const l=splitArtists(x.main),k=l.length===1?l[0].k:norm(x.main);
         if(x.ft_&&!S.cfg['cm|@'+k]){S.covers['@'+k]=x.ft_;S.cvx['@'+k]=1}

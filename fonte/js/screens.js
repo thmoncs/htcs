@@ -4,7 +4,7 @@ import {diagHTML} from './diag.js';
 import {renderAdd} from './add.js';
 import {closePrint} from './printmode.js';
 import {itemStats, renderReport, setMetric} from './charts.js';
-import {cover, coverFill, ensureCover} from './covers.js';
+import {cover, coverFill, ensureCover, holdPhotos} from './covers.js';
 import {mosaicoSync, warmPlaces} from './globe-data.js';
 import {
   ALL, ALLX, aNm, akn, albArt, albKey, allNames, artKey, artName, askDiscs, baseTitle, dated,
@@ -52,7 +52,13 @@ function renderOpts(m){
   updSyncBox();
 }
 
-export function render(){
+// novas: não reaproveita as fotos (quem chama já reaproveita as linhas inteiras)
+export function render(novas=false){
+  if(novas===true)return draw();
+  const volta=holdPhotos($('#main'));draw();volta();
+}
+
+function draw(){
   closePrint();closeMenu();applyOpts();
   $('#top').innerHTML=topHTML();updBar();mosaicoSync();
   const m=$('#main');
@@ -179,7 +185,7 @@ function renderArtist(m){
 
 function renderAlbum(m){
   const plays=ALLX.filter(p=>akn(p)===state.album);
-  if(!plays.length){state.album='';return render()}
+  if(!plays.length){state.album='';return draw()}
   const songs=byRank(group(plays,songKey),'song'),heard=plays.filter(p=>p[5]!=='l');
   m.innerHTML=`<button data-back>← Voltar</button>${heroHTML(cover(state.album,aNm(state.album,plays[0][3])),aNm(state.album,plays[0][3]),'album',state.album,`<div class="mu">${artistLinks(albArt(plays[0]))}</div>`)}
   ${tabsHTML([['sg','Músicas',songRows(songs)],heard.length&&['st','Estatísticas',itemStats(heard,songs.length)]])}
@@ -189,7 +195,7 @@ function renderAlbum(m){
 
 function renderSong(m){
   const plays=ALLX.filter(p=>skn(p)===state.song);
-  if(!plays.length){state.song='';return render()}
+  if(!plays.length){state.song='';return draw()}
   const p0=plays[0],pa=plays.find(p=>p[3]),al=pa?.[3]||'',name=baseTitle(p0[2]);
   let ck=al?akn(pa):state.song;
   if(!al&&!S.covers[ck])ck=plays.map(p=>norm(p[1]+'|'+p[2])).find(k=>S.covers[k])||ck;

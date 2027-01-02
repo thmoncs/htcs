@@ -142,9 +142,6 @@ summary h2{margin:16px 0 10px}
 /* páginas de artista, álbum e música: sem sobra em cima, para caber mais na tela */
 header:has(.top:empty){padding-top:env(safe-area-inset-top)}
 .top:has(.hbk){display:block}
-body.opening:has(#lock.see) #main{visibility:hidden}
-body.opening:has(#lock.see) #bar button{pointer-events:none}
-body.opening:has(#lock.see) #bar button:not(.on){opacity:.45}
 ::-webkit-scrollbar{display:none}
 /* espaço das fileiras que não estão na página (virtual.js) */
 .vs{height:0;pointer-events:none}
@@ -697,8 +694,6 @@ input[type=date]{border-radius:var(--r)}
   #lock .la{margin-top:10px}
   #lock .kp button{height:66px;width:66px}
 }
-#lock.see{background:none;pointer-events:none}
-#lock.see>*{visibility:hidden}
 .opening #lock .kp{opacity:.25;pointer-events:none}
 #ask{
   position:fixed;
@@ -1441,6 +1436,18 @@ input[type=text],input[type=search],input[type=datetime-local]{
   .sx.fx.f4{grid-template-columns:repeat(4,minmax(0,1fr))}
 }
 .sx.fx dd{margin-top:3px;font-size:19px}
+/* música: três quadros em cima e dois embaixo */
+.sx.fx.f5{grid-template-columns:repeat(6,minmax(0,1fr))}
+.sx.fx.f5>div{grid-column:span 2}
+.sx.fx.f5>div:nth-child(n+4){grid-column:span 3}
+@media (max-width:600px){
+  .sx.fx.f5>div:nth-child(-n+3){padding:9px 10px 9px 12px}
+  .sx.fx.f5>div:nth-child(-n+3) dd{font-size:16px;line-height:21px}
+}
+@media (max-width:375px){
+  .sx.fx.f5>div:nth-child(-n+3){padding-left:10px;padding-right:6px}
+  .sx.fx.f5>div:nth-child(-n+3) dd{font-size:14.5px}
+}
 
 /* ===================== Base da página ===================== */
 main>.sx:first-child{margin-top:0}
@@ -1674,6 +1681,7 @@ body:not(.pr):has(>.end:not([style*=none])) .bd{bottom:calc(-58px - var(--barh) 
 /* em cima do fundo colorido: textos secundários mais claros, linhas e quadros translúcidos */
 main:has(>.bd>img){--tx:#f2f2f2;--mu:#d0d0d0;color:var(--tx);--ln:#ffffff24;--card:#00000059}
 main>.bd~*{position:relative;z-index:1}
+main>.bd~.bd{position:absolute;z-index:0} /* o fundo da página anterior, enquanto o novo entra */
 main>.bd~.hero{position:static}
 
 /* ===================== Capas, cartões e grades ===================== */

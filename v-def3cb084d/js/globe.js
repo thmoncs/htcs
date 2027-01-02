@@ -94,6 +94,7 @@ export const mosaico=(()=>{
       else c=pick(atlas,(vec2(mod(q,128.),floor(q/128.))+clamp(l,.02,.98))/128.,log2(32./pz));
       lum=mix(vec3(dot(c,vec3(.299,.587,.114))),c,ink); /* preto e branco; a cor fica só na janelinha */
     }
+    else if(k>1.5)lum=vec3(tile(vec2(col,row),f,d*cl*R/slope)*(.3+.45*(.45+.55*hash(vec2(col,row),5.)))+26./255.); /* terra ainda sem capa: a mesma figura do globo, nunca um vazio cinza */
     lum*=.35+.65*z;
     /* quadradinho minúsculo na tela: sem o vão preto em volta, que escurecia tudo */
     return lum*mix(1.,clamp(.5-max(e.x,e.y)*pz,0.,1.),smoothstep(3.,8.,pz));
@@ -157,13 +158,20 @@ export const mosaico=(()=>{
   function clamp(){deep=Math.min(far(),Math.max(0,deep));z=Math.exp(deep)}
   function layout(){
     W=cv.clientWidth||innerWidth;H=cv.clientHeight||innerHeight;dpr=Math.min(3,devicePixelRatio||1);if(W*H*dpr*dpr>5.5e6)dpr=Math.sqrt(5.5e6/W/H);
-    cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);
+    // mudar o tamanho apaga o desenho (a tela pisca preto): só quando mudou de verdade
+    const w=Math.round(W*dpr),h=Math.round(H*dpr);if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}
     const nt=nums.getBoundingClientRect().top;midY=nt>0?nt/2-cv.getBoundingClientRect().top:H/2-56;
     geo=4.2*Math.min(W/390,H/700);cell=(G?G.d[0]:.019)*GR();dirty=true;clamp();
   }
+  // desenha atrás da tela de entrada até o globo estar no lugar, para ele não aparecer montando. No máximo 2,5 s
+  let warm=false;
+  async function prepare(){
+    if(!on||!gl||document.hidden)return;
+    warm=true;dirty=true;try{for(let i=0;i<50&&(dirty||early||!perm);i++)await sleep(50)}finally{warm=false}
+  }
   function draw(t){
     raf=on?requestAnimationFrame(draw):0;
-    if(!gl||document.hidden||$('#lock:not(.see)'))return; // atrás da tela de código não desenha: poupa bateria
+    if(!gl||document.hidden||$('#lock')&&!warm)return; // atrás da tela de código não desenha (poupa bateria), a não ser para deixar o globo pronto antes de ela sair
     const moving=Math.abs(amp-target)>.005||pts.size||home||C?.go||vd||vs||vt||(form>0&&form<1);
     if(!moving&&t-last<33)return; // parado: menos quadros, poupa bateria
     const dt=Math.min(50,t-last||16);last=t;
@@ -204,11 +212,13 @@ export const mosaico=(()=>{
       if(early){ // o diário chegou: dá nome a cada álbum do pacote
         tag.forEach((o,i)=>{const h='#'+hs(o.k),t=TH.get(h);ix.set(h,i);if(t){TH.delete(h);TH.set(o.k,t)}});for(const k of [...TH.keys()])if(k[0]==='#')TH.delete(k);
         for(const id in keys){const i=ix.get(keys[id]);if(i!==undefined)keys[id]=tag[i].k}
-        pcOf=null;early=false}
+        pcOf=null;early=false;if(holes)remenda=last||1}
       permTag=tag;stale=true;cellOf=new Int32Array(count).fill(-1);
       const el=new Uint8Array(count);for(let id=0;id<perm.length;id++){const i=keys[id]===undefined?-1:ix.get(keys[id])??-1;perm[id]=i;if(i>=0&&i<count){cellOf[i]=id;el[i]=1}else perm[id]=-1}
       elig=el;spare=null;permKey=''}
     if(permKey===''){permKey='ok';paint()}
+    // o pacote veio com lugares vazios: completa assim que o diário chega, sem esperar a vez (e sem o dedo na tela)
+    if(remenda&&!early&&!pts.size&&!vd&&!C&&(!api.ready||api.ready()||last-remenda>5000)){remenda=0;return arrange(tag,rev)}
     // com o globo parado, de tempos em tempos: entra quem ganhou capa ou país
     if((deep<.02&&last-arrT>gapA||holes&&!vd&&!C&&last-arrT>gapA/3)&&!pts.size){const n=api.nCov?.()||0;if(stale||permRev!==rev||n!==nCov)arrange(tag,rev);else arrT=last}
   }
@@ -230,7 +240,7 @@ export const mosaico=(()=>{
   let gapA=25000,waitA=0;
   function arrange(tag,rev){const t=performance.now();arrange0(tag,rev);const d=performance.now()-t;gapA=Math.min(18e4,Math.max(25000,d*600))}
   function arrange0(tag,rev){
-    permTag=tag;permRev=rev;stale=false;arrT=last;permKey='ok';nCov=api.nCov?.()||0;
+    permTag=tag;permRev=rev;stale=false;arrT=last;thBg=0;permKey='ok';nCov=api.nCov?.()||0;
     // só entra quem tem capa (quem ainda não tem ficaria como um buraco); sem capa nenhuma, entram todos.
     // cabem 16 mil miniaturas: ficam com elas os mais ouvidos que têm capa e lugar conhecido
     let L=[];elig=new Uint8Array(count);spare=null;for(let i=0;i<count&&L.length<MAXT-200;i++){const u=api.cover(i);if(u&&!thFail.has(thURL(u))&&api.place(i))L.push(i)}
@@ -319,7 +329,7 @@ export const mosaico=(()=>{
   function drawPage(g,gray){const im=pcx.createImageData(4096,64),d=im.data,b=TP[g];for(let n=0;n<256;n++)spot(n,(a,q)=>{const v=b[a];let r=(v>>11)*255/31,e=(v>>5&63)*255/63,l=(v&31)*255/31;if(gray)r=e=l=.299*r+.587*e+.114*l;d[q]=r;d[q+1]=e;d[q+2]=l;d[q+3]=255});pcx.putImageData(im,0,0)}
   function packPage(g){drawPage(g);return pcv.toDataURL('image/jpeg',.8).split(',')[1]}
   /* pacote do globo: todas as capas em cinza (16×16), o lugar de cada uma e os números. Um pedido só, bem menor que o diário */
-  let early=false,pkd=false,pkN,pkG=0,pkT=-1e9,items=[];const loP=new Set(),loQ=new Set(); // loP: folhas que ainda só têm a versão pequena
+  let early=false,pkd=false,pkN,pkL='',pkG=0,remenda=0,pkT=-1e9,items=[];const loP=new Set(),loQ=new Set(); // loP: folhas que ainda só têm a versão pequena
   const u8s=a=>{let o='';for(let i=0;i<a.length;i+=8192)o+=String.fromCharCode.apply(null,a.subarray(i,i+8192));return btoa(o)};
   async function packOpen(alive){
     if(perm||!gl||!sess)return false;
@@ -333,31 +343,35 @@ export const mosaico=(()=>{
     G=grid(p.n0);cols=p.n0;rows=G.H*2;const N=cols*rows;kind=new Uint8Array(N);perm=new Int32Array(N).fill(-1);keys=[];
     for(let row=0;row<rows;row++){const nb=G.n[bandOf(row>=G.H?row-G.H:G.H-1-row)],la=posOf(row*cols).la;for(let c=0;c<nb;c++)kind[row*cols+c]=landAt(la,(c+.5)/nb*360-180)?2:1}
     for(let k=0;k<n;k++){if(!t[k*3+1])continue;const h='#'+t[k*3+1].toString(36),u=t[k*3+2].toString(36);TH.set(h,{n:k,h:u,up:u,ok:true,lo:true});if(t[k*3]){perm[t[k*3]-1]=L.length;keys[t[k*3]-1]=h;L.push({k:h,id:t[k*3]-1})}}
-    early=pkd=true;pkN=p.c;pkG=p.n0;permTag=L;permKey='';slot=null;elig=new Uint8Array(L.length).fill(1);arrT=last;
+    early=pkd=true;pkN=L.length;pkL=p.lin;pkG=p.n0;holes=0;for(let id=0;id<N;id++)if(kind[id]===2&&perm[id]<0)holes++;permTag=L;permKey='';slot=null;elig=new Uint8Array(L.length).fill(1);arrT=last;
     api.show(L.length,p.items);cellOf=new Int32Array(count).fill(-1);L.forEach((x,i)=>{cellOf[i]=x.id});cell=G.d[0]*GR();
     document.body.classList.add('mz');clamp();atlasUp();paint();permKey='ok';return true;
   }
   // refaz o pacote quando há bastante capa nova e nada mais para subir
   async function packSave(){
-    if(!clOK||clBusy||clErr>2||!sess||early||!perm||!slot||syncing||last-pkT<40000)return;
-    if(pkN===undefined){const x=await getKV('mz','packi').catch(()=>null);pkN=x?.c||0;pkG=x?.n0||0}
-    const c=[...TH.values()].filter(t=>t.ok&&t.up===t.h).length;
-    if(!(pkN?c-pkN>=(upPg.size?2500:120)||c<pkN*.8||pkG!==G.n[0]&&!upPg.size:c>=(upPg.size?1500:200)))return;
+    if(!clOK||clBusy||clErr>2||!sess||early||remenda||!perm||!slot||syncing||last-pkT<40000)return;
+    // m: quantas capas o pacote guardado tem no mapa. Os antigos não dizem: valem zero e são refeitos
+    if(pkN===undefined){let x;try{x=await getKV('mz','packi')}catch(e){return}pkN=x?.m||0;pkG=x?.n0||0;pkL=x?.lin||lin}
+    // vale o que está no mapa, não o que foi baixado: senão um globo com buracos era dado como completo e nunca mais refeito
+    const subiu=t=>t?.ok&&t.up===t.h;let c=0,falta=0;for(let i=0;i<count;i++)if(cellOf[i]>=0)subiu(TH.get(permTag[i]?.k))?c++:falta++;
+    if(!(pkN?c-pkN>=(upPg.size?2500:120)||c<pkN*.8&&!falta||(pkG!==G.n[0]||pkL!==lin)&&!upPg.size:c>=(upPg.size?1500:200)))return;
     clBusy=true;pkT=last;
     try{
       for(const g of [...loP])await fullPage(g); // sempre a partir das capas inteiras
       const n=thSlots||Math.max(...[...TH.values()].map(t=>t.n))+1,pg=Math.ceil(n/256),cv2=document.createElement('canvas');cv2.width=2048;cv2.height=pg*32;const x2=cv2.getContext('2d');
       for(let g=0;g<pg;g++){if(!TP[g])continue;drawPage(g,true);x2.drawImage(pcv,0,0,4096,64,0,g*32,2048,32)}
-      const t=new Uint32Array(n*3);for(const [k,x] of TH)if(x.ok&&x.n<n){t[x.n*3+1]=parseInt(hs(k),36);t[x.n*3+2]=parseInt(x.h,36)}
-      for(let i=0;i<count;i++)if(cellOf[i]>=0&&slot[i]>=0&&slot[i]<n)t[slot[i]*3]=cellOf[i]+1;
-      const n0=G.n[0];await putKV('mz',[['pack',{ver:1,lin,rev,n0,c,items,img:cv2.toDataURL('image/jpeg',.6).split(',')[1],tab:u8s(new Uint8Array(t.buffer))}],['packi',{c,n0}]]);
-      pkN=c;pkG=n0;
+      const t=new Uint32Array(n*3);for(const [k,x] of TH)if(subiu(x)&&x.n<n){t[x.n*3+1]=parseInt(hs(k),36);t[x.n*3+2]=parseInt(x.h,36)}
+      for(let i=0;i<count;i++)if(cellOf[i]>=0&&slot[i]>=0&&slot[i]<n&&t[slot[i]*3+1])t[slot[i]*3]=cellOf[i]+1;
+      const n0=G.n[0];await putKV('mz',[['pack',{ver:1,lin,rev,n0,c,items,img:cv2.toDataURL('image/jpeg',.6).split(',')[1],tab:u8s(new Uint8Array(t.buffer))}],['packi',{c,m:c,n0,lin}]]);
+      pkN=c;pkG=n0;pkL=lin;
     }catch(e){console.warn('pacote',e)}finally{clBusy=false}
   }
   // troca a versão pequena de uma folha pela inteira (as capas que chegaram depois ficam)
   async function fullPage(g){
     if(!loP.has(g)||loQ.has(g))return;loQ.add(g);
-    try{const p=await getKV('mz',lin+'-'+g);if(!p)return;const old=TP[g];await openPage(g,p);const b=TP[g];
+    try{const p=await getKV('mz',lin+'-'+g);
+      if(!p){for(const [k,t] of TH)if(t.n>>8===g&&t.lo)TH.delete(k);loP.delete(g);thBg=0;return} // a folha nunca chegou à nuvem: baixa essas capas de novo
+      const old=TP[g];await openPage(g,p);const b=TP[g];
       for(const t of TH.values())if(t.n>>8===g){if(t.lo)t.lo=false;else if(t.ok){const o=(t.n&255)*1024;b.set(old.subarray(o,o+1024),o)}}
       loP.delete(g);if(atTx)onTex(2,atTx,()=>{for(let n=g*256;n<(g+1)*256;n++)putThumb(n)});atNew=true}
     finally{loQ.delete(g)}
@@ -368,20 +382,23 @@ export const mosaico=(()=>{
   function readPage(){const d=pcx.getImageData(0,0,4096,64).data,b=new Uint16Array(262144);for(let n=0;n<256;n++)spot(n,(a,q)=>{b[a]=(d[q]>>3)<<11|(d[q+1]>>2)<<5|d[q+2]>>3});return b}
   // abre as miniaturas que já estão na conta; sem elas (ou se este aparelho tem bem mais), sobe as daqui
   async function cloud(){
-    if(clBusy||clOK||!sess||!canZip)return;clBusy=true;
+    if(clBusy||clOK||!sess||!canZip)return;clBusy=true;let outra=false;
     try{
       while(!thOK)await sleep(50);
       if(pkd){for(let i=0;i<100&&(i<25||early);i++)await sleep(200)} // abriu pelo pacote: confere o resto depois, sem atrapalhar
       const c=await getKV('mz','ix');
       if(pkd){pkd=false;
-        if(!c||c.lin!==lin){clErr=9;clOK=true;return}
+        if(!c||c.lin!==lin&&early){clErr=9;clOK=true;return}
+        if(c.lin!==lin){outra=true;loP.clear()}else{ // as miniaturas da conta são de outra família: o pacote ficou velho, abre as de lá
         const by=[],ix=JSON.parse(await unzipT(c.z));thSlots=Math.max(thSlots,ix.length);
         ix.forEach((x,n)=>{if(!x||!thIdx.has(x[0]))return;const o=TH.get(x[0]);if(o&&o.n===n&&o.h===x[1])return;if(o&&o.ok&&!o.lo&&o.up!==o.h)return;const t={n,h:x[1],up:x[1],ok:false,wait:true,lo:true};TH.set(x[0],t);(by[n>>8]||=[]).push([x[0],t])});
+        // capas do pacote que não estão na conta: só existem aqui pequenas e em cinza. Baixa de novo
+        for(const [k,t] of TH)if(t.lo&&ix[t.n]?.[0]!==k)TH.delete(k);thBg=0;
         rev=clRev=c.rev;clLin=lin;
         await pool(4,Object.keys(by).map(Number),async g=>{try{if(loP.has(g))await fullPage(g);else{loP.add(g);TP[g]||=new Uint16Array(262144);await fullPage(g)}
-          if(!loP.has(g))for(const [k,t] of by[g]){t.ok=true;const i=thIdx.get(k);if(i!==undefined)thNew.push([i,t.n])}}catch(e){}finally{for(const [,t] of by[g])t.wait=false}});
-        clOK=true;return}
-      if(c&&!(c.lin===lin&&c.rev<=rev)&&c.n>=TH.size-300){
+          if(!loP.has(g))for(const [k,t] of by[g]){if(TH.get(k)!==t)continue;t.ok=true;const i=thIdx.get(k);if(i!==undefined)thNew.push([i,t.n])}}catch(e){}finally{for(const [,t] of by[g])t.wait=false}});
+        clOK=true;return}}
+      if(c&&(outra||!(c.lin===lin&&c.rev<=rev)&&c.n>=TH.size-300)){
         const ix=JSON.parse(await unzipT(c.z));lin=c.lin;rev=c.rev;TH.clear();TP.length=0;thSlots=ix.length;upPg.clear();slot=null;permKey='';
         const by=[];ix.forEach((x,n)=>{if(x){const t={n,h:x[1],up:x[1],ok:false,wait:true};TH.set(x[0],t);(by[n>>8]||=[]).push([x[0],t])}});
         clOK=true;pump();
@@ -402,7 +419,7 @@ export const mosaico=(()=>{
       const c=await getKV('mz','ix');
       if((c?.rev||0)!==clRev||(c?.lin||'')!==clLin){clErr=9;return} // outro aparelho mexeu: nesta sessão, só lê
       const g=[...upPg].filter(x=>TP[x]).slice(0,14);
-      await pool(2,g,async x=>{const l=[...TH.values()].filter(t=>t.ok&&t.n>>8===x).map(t=>[t,t.h]),_=await fullPage(x),p=packPage(x);upPg.delete(x);try{await putKV('mz',[[lin+'-'+x,p]]);for(const [t,h] of l)t.up=h}catch(e){upPg.add(x);throw e}});
+      await pool(2,g,async x=>{const l=[...TH.values()].filter(t=>t.ok&&t.n>>8===x).map(t=>[t,t.h]),_=await fullPage(x);if(loP.has(x))return;const p=packPage(x);upPg.delete(x);try{await putKV('mz',[[lin+'-'+x,p]]);for(const [t,h] of l)t.up=h}catch(e){upPg.add(x);throw e}});
       // só entram na lista as que já subiram
       const ix=thIx().map(x=>x&&x[2]?[x[0],x[1]]:0);
       rev=clRev+1;await putKV('mz',[['ix',{lin,rev,n:ix.filter(Boolean).length,z:await zip(JSON.stringify(ix))}]]);clRev=rev;clLin=lin;clErr=0;thDirty.add(g[0]||0);
@@ -421,7 +438,7 @@ export const mosaico=(()=>{
           const old=spare.pop(),e=TH.get(old);if(!e)return pump();TH.delete(old);const i=thIdx.get(old);if(i!==undefined)slot[i]=-1;t={n:e.n}}
           TH.set(k,t)}t.wait=false;
         const pg=page(t.n),o=(t.n&255)*1024;for(let i=0;i<1024;i++)pg[o+i]=(d[i*4]>>3)<<11|(d[i*4+1]>>2)<<5|d[i*4+2]>>3;
-        t.h=hs(u);t.ok=true;thGood++;thDirty.add(t.n>>8);upPg.add(t.n>>8);if(atTx)onTex(2,atTx,()=>putThumb(t.n));
+        t.h=hs(u);t.ok=true;t.lo=false;thGood++;thDirty.add(t.n>>8);upPg.add(t.n>>8);if(atTx)onTex(2,atTx,()=>putThumb(t.n));
         const i=thIdx.get(k);if(i!==undefined)thNew.push([i,t.n])}
       catch(e){thBad++;thFail.add(u)}
       pump()});
@@ -599,7 +616,7 @@ export const mosaico=(()=>{
     b.forEach(e=>{e.style.fontSize=''});
     while(s>10&&tight()){s-=.5;b.forEach(e=>{e.style.fontSize=s+'px'})}
   }
-  const api={open,close,hit,thLoad,cloud,packOpen,
+  const api={open,close,hit,thLoad,cloud,packOpen,prepare,
     show(n,its){items=its;
       const changed=Math.max(1,n)!==count||!on;count=Math.max(1,n);
       if(!on){if(api.keep)api.keep=false;else{deep=vd=vs=vt=0;tilt=-8;home=false}} // o Início abre no globo; voltando de um álbum, no mesmo ponto da parede

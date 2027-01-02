@@ -51,8 +51,8 @@ export function tabsHTML(list){
   <div class="panes">${a.map(([id,,b],j)=>`<div class="sb" role="tabpanel" data-sec="${id}" ${j===i?'':'hidden'}>${b}</div>`).join('')}</div>`;
 }
 
-// entrada suave ao abrir uma página
-export function enter(){if(!calm.matches)$('#view').animate([{opacity:0,transform:'translateY(8px)'},{opacity:1,transform:'none'}],{duration:240,easing:'cubic-bezier(.2,.8,.2,1)'})}
+// entrada suave ao abrir uma página. O fundo colorido fica fora: se ele também começasse invisível, a tela piscaria preto
+export function enter(){if(calm.matches)return;for(const e of [...$('#top').children,...$('#main').children])if(!e.matches('.bd'))e.animate([{opacity:0,transform:'translateY(8px)'},{opacity:1,transform:'none'}],{duration:240,easing:'cubic-bezier(.2,.8,.2,1)'})}
 
 // trocar a capa à mão: link do álbum no Apple Music, endereço de uma imagem, ou vazio para tirar a foto
 /* ---------- perguntas no visual do app ---------- */

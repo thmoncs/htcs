@@ -1681,6 +1681,7 @@ body:not(.pr):has(>.end:not([style*=none])) .bd{bottom:calc(-58px - var(--barh) 
 /* em cima do fundo colorido: textos secundários mais claros, linhas e quadros translúcidos */
 main:has(>.bd>img){--tx:#f2f2f2;--mu:#d0d0d0;color:var(--tx);--ln:#ffffff24;--card:#00000059}
 main>.bd~*{position:relative;z-index:1}
+main>.bd~.bd{position:absolute;z-index:0} /* o fundo da página anterior, enquanto o novo entra */
 main>.bd~.hero{position:static}
 
 /* ===================== Capas, cartões e grades ===================== */

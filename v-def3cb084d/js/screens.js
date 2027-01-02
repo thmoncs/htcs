@@ -4,14 +4,14 @@ import {diagHTML} from './diag.js';
 import {renderAdd} from './add.js';
 import {closePrint} from './printmode.js';
 import {itemStats, renderReport, setMetric} from './charts.js';
-import {cover, coverFill, ensureCover} from './covers.js';
+import {cover, coverFill, ensureCover, holdPhotos} from './covers.js';
 import {mosaicoSync, warmPlaces} from './globe-data.js';
 import {
   ALL, ALLX, aNm, akn, albArt, albKey, allNames, artKey, artName, askDiscs, baseTitle, dated,
   discs, group, hasArtist, recentAdds, skn, songKey
 } from './library.js';
 import {SVGP, lcount, listAll, renderList, renderLists} from './lists.js';
-import {closeMenu, holdTip, menuBtn} from './menu.js';
+import {closeMenu, menuBtn} from './menu.js';
 import {topHTML, updBar} from './navigation.js';
 import {geoFill} from './places.js';
 import {find, forms} from './search.js';
@@ -52,7 +52,13 @@ function renderOpts(m){
   updSyncBox();
 }
 
-export function render(){
+// novas: não reaproveita as fotos (quem chama já reaproveita as linhas inteiras)
+export function render(novas=false){
+  if(novas===true)return draw();
+  const volta=holdPhotos($('#main'));draw();volta();
+}
+
+function draw(){
   closePrint();closeMenu();applyOpts();
   $('#top').innerHTML=topHTML();updBar();mosaicoSync();
   const m=$('#main');
@@ -61,9 +67,8 @@ export function render(){
   if(state.artist){renderArtist(m);return}
   if(state.tab==='Opções')return renderOpts(m);
   if(state.tab==='Importar'){state.tab='Opções';return renderOpts(m)}
-  if(state.tab==='Artistas'){if(state.view!=='list'&&ALL.length&&!$('#lock'))setTimeout(holdTip,400);return renderArtists(m)}
+  if(state.tab==='Artistas')return renderArtists(m);
   if(state.tab==='Buscar'){if(state.list&&!S.lists[state.list])state.list='';return state.list?renderList(m):state.sub1==='add'?renderAdd(m):state.sub1?renderSub(m):renderSearch(m)}
-  if(ALL.length&&state.view!=='list'&&['Álbuns','Músicas'].includes(state.tab)&&!$('#lock'))setTimeout(holdTip,400);
   if(!ALL.length){m.innerHTML=emptyApp();return}
   const plays=ALL;
   if(state.tab==='Início'){
@@ -180,7 +185,7 @@ function renderArtist(m){
 
 function renderAlbum(m){
   const plays=ALLX.filter(p=>akn(p)===state.album);
-  if(!plays.length){state.album='';return render()}
+  if(!plays.length){state.album='';return draw()}
   const songs=byRank(group(plays,songKey),'song'),heard=plays.filter(p=>p[5]!=='l');
   m.innerHTML=`<button data-back>← Voltar</button>${heroHTML(cover(state.album,aNm(state.album,plays[0][3])),aNm(state.album,plays[0][3]),'album',state.album,`<div class="mu">${artistLinks(albArt(plays[0]))}</div>`)}
   ${tabsHTML([['sg','Músicas',songRows(songs)],heard.length&&['st','Estatísticas',itemStats(heard,songs.length)]])}
@@ -190,7 +195,7 @@ function renderAlbum(m){
 
 function renderSong(m){
   const plays=ALLX.filter(p=>skn(p)===state.song);
-  if(!plays.length){state.song='';return render()}
+  if(!plays.length){state.song='';return draw()}
   const p0=plays[0],pa=plays.find(p=>p[3]),al=pa?.[3]||'',name=baseTitle(p0[2]);
   let ck=al?akn(pa):state.song;
   if(!al&&!S.covers[ck])ck=plays.map(p=>norm(p[1]+'|'+p[2])).find(k=>S.covers[k])||ck;
@@ -216,13 +221,13 @@ function renderSub(m){
   if(state.sub1==='listas')return renderLists(m);
   const box=h=>`<div class="sb">${h}</div>`;
   if(state.sub1==='recentes'){
-    // as músicas que você adicionou, separadas pelo dia em que entraram
+    // o que você ouviu ou adicionou nas últimas 24 horas, separado por dia
     const all=recentAdds(),day=t=>new Date(t).toDateString(),now=new Date(),hoje=day(now),ontem=day(new Date(now.getFullYear(),now.getMonth(),now.getDate()-1)),tot=new Map();
     for(const o of all){const d=day(o.t);tot.set(d,(tot.get(d)||0)+1)}
     let last='',h='';for(const o of all.slice(0,state.limit)){const d=day(o.t);
       if(d!==last){last=d;const x=new Date(o.t);h+=`<div class="ol">${d===hoje?'Hoje':d===ontem?'Ontem':`${x.getDate()} ${MO[x.getMonth()]} ${x.getFullYear()}`} · ${nOf(tot.get(d),'música','músicas')}</div>`}
       h+=songLine(o)}
-    m.innerHTML=subTop('Adições recentes')+(all.length?box(h+(all.length>state.limit?'<p><button data-more>Ver mais</button></p>':'')):empty('Você ainda não adicionou músicas','As que você adicionar pela busca, por link, à mão ou por tabela aparecem aqui, da mais nova para a mais antiga.','<button class="go" data-goadd>Adicionar música</button>'));
+    m.innerHTML=subTop('Adições recentes')+(all.length?box(h+(all.length>state.limit?'<p><button data-more>Ver mais</button></p>':'')):empty('Nada nas últimas 24 horas','O que você ouvir ou adicionar aparece aqui por um dia, do mais recente para o mais antigo.','<button class="go" data-goadd>Adicionar música</button>'));
     return}
   // Neste dia: o que você ouviu nesta data, em outros anos
     const d=new Date(),by=new Map();for(const p of ALL){if(!dated(p))break;const x=new Date(p[0]);if(x.getDate()!==d.getDate()||x.getMonth()!==d.getMonth()||x.getFullYear()===d.getFullYear())continue;

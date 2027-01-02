@@ -51,9 +51,6 @@ export function openMenu(btn){
   if(!calm.matches){m.animate([{opacity:0},{opacity:1}],{duration:160});for(const x of m.children)x.animate([{transform:'scale(.92)'},{transform:'none'}],{duration:240,easing:'cubic-bezier(.2,1.2,.4,1)'})}
 }
 
-// aviso, uma vez por aparelho, de que o menu mudou de lugar
-export function holdTip(){try{if(localStorage.getItem('htcs-tip'))return;localStorage.setItem('htcs-tip','1')}catch(e){return}msg('Segure o dedo em um cartão para abrir o menu.')}
-
 export function placePop(m,btn){
   const r=btn.getBoundingClientRect();
   m.style.top=Math.max(8,Math.min(r.bottom+4,innerHeight-m.offsetHeight-8))+'px';
@@ -114,7 +111,7 @@ export function initMenu(){
   /* segurar o dedo num cartão ou numa linha abre o menu dele; no Mac, também o botão direito */
   {const SEL='#main :is(.cd,.alb,.lr,.row.op)';let h=null,done=false,until=0;
    const off=()=>{if(!h)return;clearTimeout(h.t);h.el.classList.remove('hold');h=null};
-   const open=el=>{const b=el.querySelector('[data-menu]');if(!b)return false;closeMenu();if(/^Segure o dedo/.test($('#msg').textContent))msg('');openMenu(b);el.classList.add('held');
+   const open=el=>{const b=el.querySelector('[data-menu]');if(!b)return false;closeMenu();openMenu(b);el.classList.add('held');
      const mo=new MutationObserver(()=>{if(!$('#pop')){el.classList.remove('held');mo.disconnect()}});mo.observe(document.body,{childList:true});return true};
    document.addEventListener('pointerdown',e=>{off();done=false;if(e.button||!e.isPrimary||e.target.closest?.('.dots'))return;const el=e.target.closest?.(SEL);if(!el||!el.querySelector('[data-menu]'))return;
      h={el,x:e.clientX,y:e.clientY,t:setTimeout(()=>{const x=el;off();if(x.isConnected&&open(x))done=true},430)};if(el.matches('.cd'))el.classList.add('hold')});

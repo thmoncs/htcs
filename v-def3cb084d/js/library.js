@@ -16,24 +16,19 @@ export function addPlay(key,t,ar,tr,al,ms,src){
 }
 
 // ---------- adições recentes ----------
-// p[8]: a hora em que você adicionou a música (não a hora em que ouviu). Só vai no play de música que ainda não estava no diário.
-// Históricos importados e a biblioteca não têm: não foram adicionados um a um
-let KN=null; // as músicas que já estavam aqui antes desta adição
-export function isNew(ar,tr){if(KN?.all!==ALLX)KN={all:ALLX,s:new Set(group(ALLX,songKey).map(o=>o.k))};return !KN.s.has(norm(songKey([0,ar,tr])))}
+// p[8]: a hora em que você adicionou o play (não a hora em que ouviu). Históricos importados e a biblioteca não têm: não foram adicionados um a um
 export const stamp=(p,at)=>{p[6]||='';p[7]||='';p[8]=at;return p};
-// música adicionada por você: à mão, pela busca ou por link. i: posição no álbum ou na playlist, para a lista sair na mesma ordem
+// play adicionado por você: à mão, pela busca ou por link. i: posição no álbum ou na playlist, para a lista sair na mesma ordem
 export function addMine(key,t,ar,tr,al,ms,i=0){
-  const novo=isNew(ar,tr),n=addPlay(key,t,ar,tr,al,ms,'m');if(n&&novo)stamp(S.plays[key],Date.now()-i);return n;
+  const n=addPlay(key,t,ar,tr,al,ms,'m');if(n)stamp(S.plays[key],Date.now()-i);return n;
 }
-// [{k, p, t: quando entrou}], da mais nova para a mais antiga. O que foi adicionado antes de existir a marca usa a data do
-// primeiro play, se foi você que pôs esse play
-let AD=null;
-export function recentAdds(){
-  if(AD?.all===ALL)return AD.v;const m=new Map();
-  for(const p of ALL){const k=skn(p);let o=m.get(k);if(!o)m.set(k,o={k,p,t:0,old:null});
-    if(typeof p[8]==='number'&&p[8]>o.t&&p[8]<864e13)o.t=p[8];if(dated(p))o.old=p}
-  const v=[];for(const o of m.values()){const t=o.t||(o.old?.[5]==='m'?o.old[0]:0);if(t)v.push({k:o.k,p:o.p,t})}
-  AD={all:ALL,v:v.sort((a,b)=>b.t-a.t)};return AD.v;
+// tudo o que você ouviu ou adicionou nas últimas 24 horas, nova ou não: [{k, p, t}], cada música uma vez, da mais recente para a mais antiga
+export const RECENT=864e5;
+export function recentAdds(now=Date.now()){
+  const m=new Map(),in24=t=>typeof t==='number'&&t>now-RECENT&&t<=now+6e4;
+  for(const p of ALL){const t=Math.max(in24(p[0])?p[0]:0,in24(p[8])?p[8]:0);if(!t)continue;
+    const k=skn(p),o=m.get(k);if(!o||t>o.t)m.set(k,{k,p,t})}
+  return [...m.values()].sort((a,b)=>b.t-a.t);
 }
 
 // Se está na biblioteca, foi ouvida: a música da biblioteca sem nenhum play conta 1, sem data (chave lb|artista|música). Só acrescenta.
